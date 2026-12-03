@@ -64,14 +64,42 @@ class MpduProgress:
     decoded: set = field(default_factory=set)   # SNs of sns the sniffer decoded itself (no pseudo frame)
 
 
+BA_COMPRESSED = 0x2      # BlockAck Control bits 1-4 "BA Type" (IEEE 802.11ax): 0 Basic, 1 Extended Compressed,
+                         #   2 Compressed, 3 Multi-TID, 6 GCR, 10 GLK-GCR, 11 Multi-STA. source: Wireshark
+                         #   epan/dissectors/packet-ieee80211.c (block_ack_type = (ba_control & 0x001E) >> 1)
+
+
+def ba_type(mac: bytes) -> Optional[int]:
+    """BA Type of a BlockAck frame (control subtype 9); None for any other frame."""
+    if len(mac) < 18 or (mac[0] >> 2) & 3 != 1 or (mac[0] >> 4) & 0xF != 9:
+        return None
+    return (struct.unpack_from("<H", mac, 16)[0] & 0x001E) >> 1
+
+
+def compressed_bitmap_bytes(frag: int) -> int:
+    """Bitmap length of a Compressed BlockAck from the Fragment Number subfield of its Starting Sequence Control:
+    HE/EHT stations negotiate 64- to 1024-bit scoreboards and signal the length there (IEEE 802.11ax/be).
+    source: Wireshark epan/dissectors/packet-ieee80211.c, dissect_ieee80211_block_ack_details(), COMPRESSED_BLOCK_ACK
+    (bits 1-2 == 2 -> 32 bytes; 0x8 -> 64; 0xA -> 128; otherwise the default 8)."""
+    if (frag & 0x06) >> 1 == 2:
+        return 32
+    if frag == 0x8:
+        return 64
+    if frag == 0xA:
+        return 128
+    return 8
+
+
 def parse_ba(mac: bytes) -> Optional[tuple[str, str, int, int, int]]:
-    """(RA, TA, TID, SSN, bitmap) of a compressed single-TID BlockAck (IEEE 802.11-2016 9.3.1.9); None otherwise."""
-    if len(mac) < 28 or (mac[0] >> 2) & 3 != 1 or (mac[0] >> 4) & 0xF != 9:
+    """(RA, TA, TID, SSN, bitmap) of a Compressed BlockAck (IEEE 802.11-2016 9.3.1.9.3; bitmap 64-1024 bits); None
+    for other frames and other BlockAck variants (Multi-TID, GCR, Multi-STA, ...: counted by StreamReconstructor)."""
+    if ba_type(mac) != BA_COMPRESSED or len(mac) < 20:
         return None
     ctl, ssc = struct.unpack_from("<HH", mac, 16)
-    if not ctl & 0x4 or ctl & 0x2:          # bit 2 Compressed Bitmap, bit 1 Multi-TID
+    n = compressed_bitmap_bytes(ssc & 0xF)
+    if len(mac) < 20 + n:
         return None
-    return mac_str(mac[4:10]), mac_str(mac[10:16]), ctl >> 12, ssc >> 4, struct.unpack_from("<Q", mac, 20)[0]
+    return mac_str(mac[4:10]), mac_str(mac[10:16]), ctl >> 12, ssc >> 4, int.from_bytes(mac[20:20 + n], "little")
 
 
 class BaReconstructor:
@@ -159,6 +187,7 @@ class StreamReconstructor:
         self.n = 0
         self.latest = float("-inf")
         self.counts: Counter = Counter()                     # (device, direction) -> pseudo frames made
+        self.ba_types: Counter = Counter()                   # BA Type -> BlockAcks seen (only Compressed is used)
         self.passthrough = False                             # input already reconstructed
 
     def _put(self, ts: float, kind: int, data: bytes) -> None:
@@ -178,6 +207,9 @@ class StreamReconstructor:
             self.heap = [x for x in self.heap if x[1] == 0]
             heapq.heapify(self.heap)
             self.counts.clear()
+        t = ba_type(mac)
+        if t is not None:
+            self.ba_types[t] += 1
         if not self.passthrough:
             p = self.rec.feed(ts, mac)
             if p is not None:
@@ -236,10 +268,15 @@ def main() -> None:
     if any(lt != LINKTYPE_IEEE802_11_RADIOTAP for _ts, _d, _o, lt in raw):
         raise SystemExit("need a radiotap capture (linktype 127)")
     frames = [(ts, data) for ts, data, _orig, _lt in raw]
-    out, counts = reconstruct(frames, a.device)
+    sr = StreamReconstructor(a.device)
+    out = []
+    for ts, data in frames:
+        out += sr.push(ts, data)
+    out += sr.flush()
     write_pcap(a.out, out)
-    for (dev, d), n in sorted(counts.items()):
+    for (dev, d), n in sorted(sr.counts.items()):
         print(f"{dev} {d}: {n} MPDUs reconstructed")
+    print("BlockAcks by BA Type (2 = Compressed, the only one used):", dict(sorted(sr.ba_types.items())))
     print(f"{len(frames)} input frames -> {len(out)} frames in {a.out}")
 
 

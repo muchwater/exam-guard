@@ -37,7 +37,7 @@ import numpy as np
 from common.config import load_config
 from synth.netsim.images import jpeg_encode
 
-REPS = 4             # analysis choice: uploads per resolution (24 positives per calib session)
+REPS = 4             # analysis choice: uploads per resolution (4 x len(resolutions) positives per calib session)
 GAP_MIN = 12.0       # source: > max(net_event.window_model.windows_s) = 10 s, so no window spans two uploads
 GAP_MAX = 25.0       # analysis choice: bounds the session length (~16 min)
 PING_LARGE = (1400, 0.5, 20)   # bytes, interval s, duration s: the sparse large-frame pattern that produced

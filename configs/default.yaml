@@ -198,9 +198,17 @@ synth:
     image:
       reference: data/ref/page_proxy.png   # tools.make_page_proxy (PROXY until a real photo, see its docstring)
       jpeg_quality: 95                     # source: opencv imgcodecs.hpp IMWRITE_JPEG_QUALITY "Default value is 95"
-      resolutions: [640x480, 800x600, 1024x768, 1280x720, 1280x1024, 1600x1200]
-                                           # source: espressif/esp32-camera driver/include/sensor.h framesize_t
-                                           #   (VGA..UXGA; UXGA 1600x1200 is the OV2640 maximum)
+      resolutions: [1920x1080, 2048x1536, 2560x1440, 2592x1944, 4000x3000]
+                                           # scope (user, 2026-12-03): photos are >= 1080p, since reading the
+                                           #   questions' text needs a high-resolution image.
+                                           # source: espressif/esp32-camera driver/include/sensor.h framesize_t,
+                                           #   "3MP Sensors" FRAMESIZE_FHD 1920x1080, FRAMESIZE_QXGA 2048x1536,
+                                           #   "5MP Sensors" FRAMESIZE_QHD 2560x1440, FRAMESIZE_5MP 2592x1944;
+                                           #   AI glasses: Ray-Ban Meta Wayfarer (Gen 2) "12MP 울트라 와이드 카메라"
+                                           #   (meta.com/kr/ai-glasses/ray-ban-meta-wayfarer-gen-2, 2026-12-03); no
+                                           #   pixel size is published, so 4000x3000 = 12.0 MP at 4:3 (assumption).
+                                           # Until 2026-12-03 this was VGA..UXGA (640x480..1600x1200, OV2640): the
+                                           #   synthetic set and the dongle_calib1/2 sessions used that list.
     mcs: [0, 1, 2, 3, 4, 5, 6, 7]          # source: every HT 20 MHz single-stream MCS (ath9k bits_per_symbol);
                                            #   no measured rate distribution yet, so runs sweep all of them
     page_weight_bytes:                     # source: HTTP Archive Web Almanac 2024, Page Weight, Figure 16.37

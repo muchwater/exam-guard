@@ -103,3 +103,20 @@ def test_stream_matches_batch_and_is_idempotent():
         got += sr.release(ts - PPDU_MAX_S - 1e-4)
         got += sr.push(ts, d)
     assert got + sr.flush() == out
+
+
+def test_he_bitmap_lengths_and_other_ba_types():
+    f = bytearray(build_ctrl_frame(9, DEV, AP, body_len=4 + 32))
+    struct.pack_into("<HH", f, 16, 0x4, (100 << 4) | 0x4)                  # Compressed, frag 0x4 -> 256-bit bitmap
+    f[20 + 31] = 0x80                                                      # only bit 255 set
+    ra, ta, tid, ssn, bm = parse_ba(bytes(f))
+    assert ssn == 100 and bm.bit_length() == 256                           # highest acknowledged SN = 100 + 255
+    gcr = bytearray(ba(DEV, AP, 1, 1))
+    gcr[16] = (gcr[16] & ~0x1E) | (0x6 << 1)                               # GCR BlockAck: GCR address before bitmap
+    msta = bytearray(ba(DEV, AP, 1, 1))
+    msta[16] = (msta[16] & ~0x1E) | (0xB << 1)                             # Multi-STA BlockAck
+    assert parse_ba(bytes(gcr)) is None and parse_ba(bytes(msta)) is None
+    sr = StreamReconstructor([DEV])
+    for t, fr in ((0.0, bytes(gcr)), (0.1, bytes(msta)), (0.2, ba(DEV, AP, 1, 1))):
+        sr.push(t, RT + fr)
+    assert dict(sr.ba_types) == {6: 1, 11: 1, 2: 1}

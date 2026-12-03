@@ -21,7 +21,12 @@ BINS = 120           # timeline bars across the strip, layout only
 
 
 class DemoView:
-    def __init__(self, cfg: dict, out_path: Optional[Path] = None, show: bool = False):
+    def __init__(self, cfg: dict, out_path: Optional[Path] = None, show: bool = False, fps: Optional[float] = None):
+        """fps: playback rate written into out_path; pass the rate the frames were taken at (replay: from the
+        video's frame timestamps), or the render plays faster or slower than real time."""
+        if out_path is not None and not fps:
+            raise ValueError("DemoView: fps is required to write a render")
+        self.fps = fps
         self.span = float(cfg["demo"]["timeline_s"])
         self.hold = float(cfg["demo"]["alert_hold_s"])
         self.kpt_conf = float(cfg["vision"]["pose"]["kpt_conf"])
@@ -107,7 +112,7 @@ class DemoView:
         out = np.vstack([top, self._timeline(now, top.shape[1], pipe)])
         if self.out_path is not None:
             if self.writer is None:
-                self.writer = cv2.VideoWriter(str(self.out_path), cv2.VideoWriter_fourcc(*"mp4v"), 15.0,
+                self.writer = cv2.VideoWriter(str(self.out_path), cv2.VideoWriter_fourcc(*"mp4v"), self.fps,
                                               (out.shape[1], out.shape[0]))
             self.writer.write(out)
         if self.show:

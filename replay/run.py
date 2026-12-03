@@ -161,7 +161,12 @@ def main() -> None:
     view = None
     if a.render or a.show:
         from demo.view import DemoView
-        view = DemoView(cfg, out / "render.mp4" if a.render else None, show=a.show)
+        fps = None
+        if video is not None and len(video.ts) > 1:          # true frame rate from the timestamp CSV
+            fps = (len(video.ts) - 1) / (video.ts[-1] - video.ts[0])
+        if a.render and fps is None:
+            raise SystemExit("--render needs --video (the render is written per video frame)")
+        view = DemoView(cfg, out / "render.mp4" if a.render else None, show=a.show, fps=fps)
 
     allow = MacAllowlist.from_config(cfg)
     wall0 = data0 = None

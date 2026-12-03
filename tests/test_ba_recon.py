@@ -120,3 +120,17 @@ def test_he_bitmap_lengths_and_other_ba_types():
     for t, fr in ((0.0, bytes(gcr)), (0.1, bytes(msta)), (0.2, ba(DEV, AP, 1, 1))):
         sr.push(t, RT + fr)
     assert dict(sr.ba_types) == {6: 1, 11: 1, 2: 1}
+
+
+def test_stale_sns_after_a_silent_device_are_left_out():
+    # the uplink tail's BlockAck was missed; 5 s later the next BlockAck (1 new MPDU) has its SSN 100 above the last one
+    frames = [(1.000, RT + ba(DEV, AP, 0, 1)), (1.004, RT + ba(DEV, AP, 1, (1 << 40) - 1)),   # SN 1..40 (high 40)
+              (6.000, RT + ba(DEV, AP, 141, 1))]                                            # high 141, SSN 141
+    _out, keep_all = reconstruct(frames, [DEV])
+    _out, stale = reconstruct(frames, [DEV], stale_s=0.1)
+    assert keep_all[(DEV, "up")] == 40 + 101 and stale[(DEV, "up")] == 40 + 1
+    # the same SSN jump while the device's other flow keeps acknowledging (a page load): not stale
+    busy = frames[:2] + [(1.004 + 0.05 * k, RT + ba(AP, DEV, 3 * k, 0b111)) for k in range(1, 120)] + frames[2:]
+    busy.sort(key=lambda x: x[0])
+    _out, c = reconstruct(busy, [DEV], stale_s=0.1)
+    assert c[(DEV, "up")] == 40 + 101

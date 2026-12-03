@@ -215,6 +215,11 @@ sudo rmmod rtl8xxxu && sudo insmod ./8192eu.ko      # 시험 후: sudo rmmod 819
 - 2026-12-03: BlockAck 복원의 중복 제거 버그를 고치고 다시 실행했다(`capture/ba_recon.py` docstring).
   - 버그: 이미 복호된 프레임과 순번을 대조할 때 시간 제한이 없었다. 그래서 순번이 한 바퀴 돌아 같아진 downlink MPDU까지 지웠다(세션 1: 435개, 세션 2: 2,715개, 실제 중복은 0개와 22개).
   - count_rule 결과는 같았다. window_model은 2 → 1만 바뀌었다(20/24·33/h → 22/24·37/h).
+- 2026-12-03: "오래된 MPDU" 규칙을 넣고 다시 실행했다(`capture.ba_recon_stale_s` = 묶음 간격, `capture/ba_recon.py` docstring).
+  - 규칙: 기기의 BlockAck가 묶음 간격 이상 하나도 잡히지 않은 뒤에 온 BlockAck에서는, 그 시작 순번 아래 MPDU를 빼고 개수만 센다. 이 MPDU들은 놓친 BlockAck가 확인한 것이어서 보낸 시각을 모른다.
+  - 계기: 라이브 세션 `live_hd5`에서 업로드가 끝나고 5.16초 뒤에 이런 BlockAck가 왔다. 새 MPDU는 1개였는데 시작 순번이 직전보다 104 높았고, 이것이 "6 ms에 올린 MPDU 105개"라는 오탐이 됐다.
+  - 세션당 빠지는 MPDU는 약 180개다(전체의 0.1%). count_rule의 보정값과 결과는 두 방향 모두 같았다. window_model은 위 표처럼 바뀌었다.
+  - 처음에는 흐름 하나의 공백만 봤다. 그러자 페이지 로드 중 downlink MPDU까지 빠져 오탐이 하나 늘었다. 그래서 기기 전체의 공백을 보는 규칙으로 바꿨다.
 - 한쪽 세션으로 보정하고 다른 쪽 세션으로 평가했다. 방향을 바꿔 두 번 했다.
 - 결과 파일:
   - 세션 1 → 2: `data/measured/eval_real_dongle_v1_*.json`, `configs/real_dongle_v1_derived.yaml`
@@ -224,8 +229,8 @@ sudo rmmod rtl8xxxu && sudo insmod ./8192eu.ko      # 시험 후: sudo rmmod 819
 |---|---|---|---|---|---|
 | 1 → 2 | **count_rule** | **24/24** | **0** | MPDU ≥ 90, 비율 ≥ 0.592 | 0/4 |
 | 2 → 1 | **count_rule** | 22/24 (VGA 2회 놓침) | 1 (약 3.7/h) | MPDU ≥ 83, 비율 ≥ 0.626 | 0/4 |
-| 1 → 2 | window_model | 24/24 | 44/h | | 2/4 |
-| 2 → 1 | window_model | 22/24 | 37/h | | 2/4 |
+| 1 → 2 | window_model | 24/24 | 40/h | | 1/4 |
+| 2 → 1 | window_model | 21/24 | 26/h | | 0/4 |
 
 - **count rule이 일반 업로드를 46/48 잡았고 오탐은 32분에 1건이었다.**
   - 이 오탐은 페이지 로드 중 downlink BA를 놓친 구간이다. uplink 84 MPDU, downlink 0으로 집계됐다.
@@ -265,10 +270,11 @@ sudo rmmod rtl8xxxu && sudo insmod ./8192eu.ko      # 시험 후: sudo rmmod 819
    - 오프라인 데모: README의 "보드 동글 실측 패킷으로 오프라인 데모". 2026-11-27에 업로드 2/2가 event가 됐고 alert 1건이 났다.
    - 라이브 데모(2026-12-03): `demo.live`가 BlockAck 복원을 스트리밍으로 한다. 16분 라이브에서 업로드 24/24, 오탐 0이었다(`docs/live_demo.md`).
    - spark3는 크기까지 필요할 때만 쓴다.
-2. **일반화 조건 (TBD):**
+2. **일반화 조건:**
    - 상대 AP가 BlockAck를 legacy 속도로 보내야 한다. 이 AP는 24 Mb/s였다.
    - 기기가 A-MPDU를 써야 한다(BA 합의).
-   - 다른 AP와 휴대폰에서 확인이 필요하다.
+   - 2026-12-03 확인: Wi-Fi 7 기기(spark3 MT7925, EHT)에서도 성립했다. AP는 24 Mb/s로, 기기는 6 Mb/s로 BlockAck를 보냈고, 기기는 256비트 비트맵을 썼다. 결과는 업로드 19/19, 오탐 0이었다(`docs/live_demo.md`).
+   - TBD: 휴대폰, 다른 AP.
 3. **동글 교체가 필요하다면** LDPC를 받는 칩이어야 한다: MT7612U(`mt76x2u`), MT7921AU(`mt7921u`).
    - AR9271(`ath9k_htc`)은 LDPC가 없어 같은 문제가 난다. 앞선 권장에서 뺐다.
 

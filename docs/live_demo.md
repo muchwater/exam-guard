@@ -33,6 +33,29 @@ bash tools/live_session.sh live_calib calib 3 <보드 유선 인터페이스>   
   - 이때 alert를 내려면 `fusion.pre_s`/`post_s`(TBD)가 필요하다.
   - 화면에는 자세와 좌석을 그린 카메라 영상(`/video.mjpg`)이 함께 나온다.
 
+### 2-1. 다른 기기를 업로더로 쓰는 시험 (예: spark3의 무선)
+보드가 아닌 기기에서도 같은 방법이 통하는지 확인하는 절차다. 업로더 쪽에는 bash, curl, ping만 있으면 된다.
+1. 업로더의 무선을 AP에 붙인다. 업로더가 직접 한다.
+   - 2.4 GHz로 고정하고, IPv4와 기본 경로는 만들지 않는다(IPv6 link-local만). 다른 네트워크에 영향을 주지 않기 위해서다.
+   ```bash
+   sudo nmcli connection add type wifi ifname <무선> con-name eg-inalab ssid inalab 802-11-wireless.band bg \
+       wifi-sec.key-mgmt wpa-psk ipv4.method disabled ipv6.method link-local connection.autoconnect no
+   sudo nmcli --ask connection up eg-inalab          # 끝나면 sudo nmcli connection delete eg-inalab
+   ```
+2. 보드에서 계획을 파일로 내보내 업로더에 복사한다.
+   `python -m tools.ota_session --plan calib --seed <s> --export <dir>` → `plan.tsv`와 JPEG가 나온다.
+3. 보드 설정 파일 `configs/site_<기기>.yaml`(git 제외)에 그 기기의 MAC만 `capture.allowed_macs`로 넣는다.
+   - 그 무선을 우리 시험만 쓰는 경우에만 넣는다. 다른 사람의 트래픽이 지나가는 무선(spark1/2/4: 기본 경로가 무선)은 쓰지 않는다.
+4. 보드에서 `bash tools/remote_session.sh <이름> <유선> configs/site_<기기>.yaml`을 실행한다.
+   - 라이브 감지와 업로드 서버가 뜨고, 서버 주소가 출력된다.
+5. 업로더에서 `bash remote_uploads.sh <서버 주소> <무선> <dir>`을 실행한다. 끝나면 보드에서 `touch data/runs/<이름>/STOP`.
+6. `python -m tools.remote_labels --run data/runs/<이름> --client-log <dir>/client_log.tsv`로 정답을 만든다.
+   - 업로드 구간은 업로드 서버의 수신 시각(보드 시계)으로 정한다.
+   - 배경 활동은 업로더 로그의 시각을 그 차이만큼 옮긴다. 그래서 업로더 시계가 맞지 않아도 된다.
+- **Wi-Fi 6 기기:** inalab은 2.4 GHz에서도 HE(Wi-Fi 6)를 광고한다. Wi-Fi 6 기기는 다른 BlockAck 형식을 쓸 수 있다.
+  - Compressed BlockAck은 비트맵을 64–1024비트로 읽는다(`capture/ba_recon.py`, Wireshark 디섹터 기준).
+  - Multi-STA 등 다른 형식은 해석하지 않고 종류별 개수만 센다(`live_stats.json`의 `blockacks_by_type`).
+
 ### 3. 원격 화면
 | 방법 | 보드 쪽 | 클라이언트 쪽 |
 |---|---|---|
@@ -83,9 +106,43 @@ bash tools/live_session.sh live_calib calib 3 <보드 유선 인터페이스>   
 |---|---|---|---|---|---|---|---|---|---|
 | `live_demo1` | `demo` (약 2분) | 3 | **3** | **0** | 페이지 로드 3 | 3/3 같음 | 140 / 140 ms¹ | 36.5 ms | 0 |
 | `live_calib3` | `calib` seed 3 (약 16분) | 24 | **24** | **0** | 페이지 로드 20, ping 패턴 8, 대기 5 | 24/24 같음 | 168 / 181 ms | 42.4 ms | 0 |
+| `live_hd4` | `calib` seed 4, 1080p 이상 | 20 | **20** | **0** | 페이지 로드 20, ping 패턴 8, 대기 5 | 20/20 같음 | 171 / 181 ms | 31.4 ms | 0 |
+| `live_hd5` | `calib` seed 5, 1080p 이상 | 20 | **20** | 1 → **0**² | 페이지 로드 20, ping 패턴 8, 대기 5 | 21/21 같음 | 172 / 179 ms | 31.3 ms | 0 |
 
 ¹ `delivery_delay_s` 10 ms로 돌렸다. 그 뒤 50 ms로 올렸다.
+² 라이브 실행에서는 오탐이 1건 났다. 업로드가 끝나고 5초 뒤, 놓친 BlockAck 때문에 MPDU 105개가 한꺼번에 드러난 것이다.
+  - 이를 막는 규칙(`capture.ba_recon_stale_s`)을 넣은 뒤, 녹화된 `capture.pcap`을 다시 돌려 0건을 확인했다.
+  - 다른 두 세션은 이 규칙을 넣어도 결과가 같았다(`docs/monitor_mode_test.md`).
+- 1080p 이상 사진(0.47–1.5 MB, 약 324–1,059 MPDU)은 기준 90 MPDU보다 훨씬 크다. 그래서 VGA가 기준에 걸치던 문제는 이 범위에서는 생기지 않는다.
 
+### 다른 기기: spark3 무선 (Wi-Fi 7) — `spark3_calib6`
+- spark3의 MT7925가 inalab에 **EHT(Wi-Fi 7)**로 붙었다. 2.4 GHz 40 MHz, EHT-MCS 11, 2 스트림이었다.
+  - 다중 링크 장치다. 공중에는 인터페이스 MAC이 아니라 링크 주소가 쓰인다. 그래서 두 주소를 모두 `configs/site_spark3.yaml`(git 제외)에 넣었다.
+  - 링크 주소는 다시 연결하면 바뀔 수 있다.
+- 계획은 `calib` seed 6(보정에 쓰지 않음)이고, 1080p 이상 업로드 20회와 배경 트래픽을 보냈다. 업로더는 `tools/remote_uploads.sh`(bash + curl)다.
+
+| 업로드 | 감지 | 오탐 | 배경 트래픽 | 라이브 = replay | 감지 지연 | 늦은 프레임 |
+|---|---|---|---|---|---|---|
+| 19 (1회는 연결 실패로 전송 안 됨) | **19** | **0** | 페이지 로드 20, ping 패턴 8, 대기 5 | 19/19 같음 | 중앙값 175 ms | 0 |
+
+- 보정값은 보드 세션 1에서 정한 그대로 썼다. 기기와 Wi-Fi 세대가 달라도 기준(90 MPDU, 비율 0.59)이 통했다.
+- 업로드의 올린 쪽 비율은 0.94–0.98로, 보드(0.66–0.72)보다 높았다.
+  - 업로드 중 내려오는 TCP ACK가 BlockAck 없이 오가는 것으로 보인다. 단일 MPDU는 일반 ACK로 확인되는데, 일반 ACK에는 송신 주소가 없어서 MAC 필터에 걸리지 않는다.
+  - 업로드 판정에는 유리하다. 페이지 로드는 비율 0.59 아래였고, 오탐은 없었다.
+
+| BlockAck | 비트맵 | 속도 | 개수 |
+|---|---|---|---|
+| AP → spark3 (올림 확인) | 64비트 / 256비트 | 24 Mb/s | 670 / 22 |
+| spark3 → AP (내려받음 확인) | **256비트** | 6 Mb/s | 855 |
+| (비교) 보드 wlan0, 양방향 | 64비트 | 24 Mb/s | 3,133 / 3,124 |
+
+- **Wi-Fi 7 기기도 BlockAck는 legacy 속도로 보낸다.** 그래서 LDPC를 못 푸는 동글도 받을 수 있다.
+- **256비트 비트맵은 실제로 쓰였다.** 비트맵 길이를 읽게 고친 파서(`capture/ba_recon.py`)가 없었다면 spark3가 보낸 BlockAck를 모두 잘못 읽었을 것이다.
+- 정답 시각은 보드 업로드 서버의 수신 시각으로 정했다(`tools/remote_labels.py`).
+  - spark3 시계는 보드보다 32초 빨랐고, 500 ppm으로 더 벌어졌다. 그래서 배경 활동은 기울기까지 맞추는 직선으로 옮겼다(잔차 MAD 7 ms).
+- 아직 확인하지 않은 것: 휴대폰, 다른 AP, 상향 OFDMA(Multi-STA BlockAck). 이번 세션의 BlockAck는 모두 Compressed였다.
+
+### 보드 세션
 - `live_calib3`는 보정에 쓰지 않은 새 seed로 녹화했다. 보정값(`configs/real_dongle_v1_derived.yaml`, 세션 1에서 보정)은 그대로 썼다.
   - 평가: `net_event.evaluate`(recall 1.000, precision 1.000, 오탐 0/h, `data/runs/live_calib3/eval_count_rule.json`, git 제외).
   - 이전 세션 단위 교차평가는 46/48, 오탐 32분에 1건이었다(`docs/monitor_mode_test.md`). 이번 결과도 그 범위 안이다.

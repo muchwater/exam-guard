@@ -114,9 +114,10 @@ class LiveFeed:
     allows are still passed on and counted in stats()["late"].
     """
 
-    def __init__(self, sniffer: LiveSniffer, allow: MacAllowlist, delivery_delay_s: float, ba_recon: bool):
+    def __init__(self, sniffer: LiveSniffer, allow: MacAllowlist, delivery_delay_s: float, ba_recon: bool,
+                 stale_s: Optional[float] = None):
         self.sniffer, self.allow, self.delay, self.ba_recon = sniffer, allow, float(delivery_delay_s), ba_recon
-        self.recon = StreamReconstructor(sorted(allow.macs))
+        self.recon = StreamReconstructor(sorted(allow.macs), stale_s)
         self.recon.passthrough = not ba_recon                # reorder buffer only
         self.ready: list[tuple[float, bytes]] = []             # final in capture order, not yet due (> final time)
         self.released = float("-inf")
@@ -171,7 +172,9 @@ class LiveFeed:
                                     "max": float(d.max()) if d.size else None},
                 "reconstructed_mpdus": {k: sum(n for (_d, kk), n in self.recon.counts.items() if kk == k)
                                         for k in ("up", "down")},
-                "blockacks_by_type": {str(k): v for k, v in sorted(self.recon.ba_types.items())}}
+                "blockacks_by_type": {str(k): v for k, v in sorted(self.recon.ba_types.items())},
+                "stale_mpdus_left_out": {k: sum(n for (_d, kk), n in self.recon.stale.items() if kk == k)
+                                         for k in ("up", "down")}}
 
 
 def from_config(out_path: str | Path, cfg: dict | None = None, **kw) -> LiveSniffer:

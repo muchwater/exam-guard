@@ -32,6 +32,7 @@ from pathlib import Path
 import cv2
 import numpy as np
 
+from capture.ba_recon import stale_s_from_config
 from capture.macfilter import MacAllowlist
 from capture.sniffer import LiveFeed
 from capture.sniffer import from_config as sniffer_from_config
@@ -86,7 +87,8 @@ def _run(a, cfg: dict, run: Path, stop: dict) -> None:
             allow = MacAllowlist.from_config(cfg)
             delay = require(cfg, "capture.delivery_delay_s")
             sniffer = sniffer_from_config(run / "capture.pcap", cfg, raw=True).start()
-            feed = LiveFeed(sniffer, allow, float(delay), bool(cfg["capture"].get("ba_recon")))
+            recon = bool(cfg["capture"].get("ba_recon"))
+            feed = LiveFeed(sniffer, allow, float(delay), recon, stale_s_from_config(cfg) if recon else None)
             log.info("sniffer on %s (BlockAck reconstruction %s, delivery delay %.3f s)", cfg["capture"]["iface"],
                      "on" if feed.ba_recon else "off", feed.delay)
         except Exception as e:  # noqa: BLE001

@@ -26,7 +26,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Iterator, Optional
 
-from capture.ba_recon import iter_packets_recon
+from capture.ba_recon import iter_packets_recon, stale_s_from_config
 from capture.macfilter import MacAllowlist
 from capture.pcap_io import iter_packets
 from common.config import load_config
@@ -39,15 +39,15 @@ from net_event.detector import build_detector
 log = logging.getLogger("replay")
 
 
-def merged_stream(pcap: str, allow: MacAllowlist, video_source, ba_recon: bool = False
-                  ) -> Iterator[tuple[float, str, object]]:
+def merged_stream(pcap: str, allow: MacAllowlist, video_source, ba_recon: bool = False,
+                  stale_s: Optional[float] = None) -> Iterator[tuple[float, str, object]]:
     """Yield (ts, kind, item) for packets ("pkt") and frames ("frame") in global timestamp order.
 
     On equal timestamps the packet comes first (priority 0), so a frame sees every packet up to its time."""
     f = open(pcap, "rb")
 
     def pkts():
-        for p in (iter_packets_recon(f, allow) if ba_recon else iter_packets(f, allow)):
+        for p in (iter_packets_recon(f, allow, stale_s) if ba_recon else iter_packets(f, allow)):
             yield (p.ts, 0, "pkt", p)
 
     def frames():
@@ -194,7 +194,8 @@ def main() -> None:
         serve(web, a.web)
     wall0 = data0 = None
     last_ts = 0.0
-    for ts, kind, item in merged_stream(a.pcap, allow, video, bool(cfg["capture"].get("ba_recon"))):
+    ba_recon = bool(cfg["capture"].get("ba_recon"))
+    for ts, kind, item in merged_stream(a.pcap, allow, video, ba_recon, stale_s_from_config(cfg) if ba_recon else None):
         if a.speed > 0:
             wall0, data0 = (time.monotonic(), ts) if wall0 is None else (wall0, data0)
             lag = (ts - data0) / a.speed - (time.monotonic() - wall0)

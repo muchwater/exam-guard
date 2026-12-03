@@ -12,7 +12,7 @@ so the only frames on the air are this team device's. Every activity is logged o
   markers.jsonl      clock markers: IPv6 UDP datagrams of distinct sizes (tools.real_session pairs them with
                      the sniffer's frames to get the clock offset)
 Plans (values from configs/default.yaml unless noted):
-  smoke  2 markers blocks, 1 VGA upload, 1 p50 page load (setup check, ~30 s)
+  smoke  2 markers blocks, 1 upload (smallest resolution), 1 p50 page load (setup check, ~30 s)
   demo   for the live view (demo.live --web): uploads (largest, smallest, then a middle resolution) alternate with
          page loads (p50, p90, p25), GAP_MIN apart, ~2 min: every upload should light up, no page load should
   calib  every synth.netsim.image.resolutions x REPS uploads in random order, gaps U[GAP_MIN, GAP_MAX];
@@ -21,6 +21,7 @@ Plans (values from configs/default.yaml unless noted):
          ~15 min. Uploads made during page loads are out of scope (README "범위") and not recorded; sessions
          of the earlier plan (dongle_calib1/2) end with 4, labelled "concurrent": "page_load".
 JPEG payloads are synth.netsim.images.jpeg_encode (the synthetic set's exact bytes).
+--export DIR writes a plan as plan.tsv + JPEGs for another team device that runs tools/remote_uploads.sh (bash + curl).
 """
 from __future__ import annotations
 
@@ -117,6 +118,51 @@ def page_sizes(cfg: dict) -> list[int]:
     return [int(v) for v in cfg["synth"]["netsim"]["page_weight_bytes"].values()]
 
 
+def plan_steps(plan: str, seed: int, cfg: dict) -> list[tuple]:
+    """The activity sequence of a plan: ("markers",), ("idle", s), ("upload", resolution), ("sleep", s),
+    ("page", bytes), ("ping", kind, size, interval, duration). Same random draws, in the same order, as the
+    sessions recorded before this list existed."""
+    resolutions = list(cfg["synth"]["netsim"]["image"]["resolutions"])
+    rng = np.random.default_rng(seed)
+    steps: list[tuple] = [("markers",)]
+    if plan == "smoke":
+        steps += [("idle", 2.0), ("upload", resolutions[0]), ("idle", 3.0), ("page", page_sizes(cfg)[2]), ("idle", 2.0)]
+    elif plan == "demo":
+        pages = page_sizes(cfg)
+        steps.append(("idle", 5.0))
+        for res, page in zip([resolutions[-1], resolutions[0], resolutions[len(resolutions) // 2]],
+                             [pages[2], pages[4], pages[1]]):
+            steps += [("upload", res), ("sleep", GAP_MIN), ("page", page), ("sleep", GAP_MIN)]
+    else:
+        steps.append(("idle", IDLE_S))
+        order = [r for r in resolutions for _ in range(REPS)]
+        rng.shuffle(order)
+        for i, res in enumerate(order):
+            steps += [("upload", res), ("sleep", float(rng.uniform(GAP_MIN, GAP_MAX)))]
+            if (i + 1) % len(resolutions) == 0:                      # background block
+                steps += [("page", int(n)) for n in rng.permutation(page_sizes(cfg))]
+                steps += [("sleep", GAP_MIN), ("ping", "ping_large", *PING_LARGE), ("sleep", GAP_MIN),
+                          ("ping", "ping_small", *PING_SMALL), ("idle", IDLE_S)]
+    return steps + [("markers",)]
+
+
+def export_plan(steps: list[tuple], cfg: dict, out: Path) -> None:
+    """For a device without this repo (tools/remote_uploads.sh: bash + curl): plan.tsv + the JPEGs it uploads."""
+    img = cfg["synth"]["netsim"]["image"]
+    out.mkdir(parents=True, exist_ok=True)
+    rows, seq = [], 0
+    for st in steps:
+        if st[0] == "upload":
+            name = f"img_{seq:03d}_{st[1]}.jpg"
+            (out / name).write_bytes(jpeg_encode(img["reference"], st[1], int(img["jpeg_quality"])))
+            rows.append(f"upload\t{name}\t{st[1]}\t{seq}")
+            seq += 1
+        elif st[0] != "markers":                                    # in-band clock markers need a decoding sniffer
+            rows.append("\t".join(str(x) for x in st))
+    (out / "plan.tsv").write_text("\n".join(rows) + "\n")
+    print(f"exported {len(rows)} steps, {seq} JPEGs -> {out}")
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--server")
@@ -126,56 +172,40 @@ def main() -> None:
     ap.add_argument("--out")
     ap.add_argument("--config", action="append", default=[])
     ap.add_argument("--print-blob-sizes", action="store_true", help="download sizes the server must host")
+    ap.add_argument("--export", metavar="DIR", help="write the plan (plan.tsv + JPEGs) for tools/remote_uploads.sh")
     a = ap.parse_args()
     cfg = load_config(*a.config)
     if a.print_blob_sizes:
         print(" ".join(str(n) for n in page_sizes(cfg)))
         return
+    steps = plan_steps(a.plan, a.seed, cfg)
+    if a.export:
+        export_plan(steps, cfg, Path(a.export))
+        return
     img = cfg["synth"]["netsim"]["image"]
-    ref, q, resolutions = img["reference"], int(img["jpeg_quality"]), list(img["resolutions"])
-    rng = np.random.default_rng(a.seed)
+    ref, q = img["reference"], int(img["jpeg_quality"])
     out = Path(a.out)
     (out / "session.json").parent.mkdir(parents=True, exist_ok=True)
     (out / "session.json").write_text(json.dumps({"plan": a.plan, "seed": a.seed, "wlan": a.wlan, "server": a.server,
                                                   "image": ref, "quality": q, "started": time.time()}, indent=1))
     s = Session(a.server, a.wlan, out)
-    s.markers()
     seq = 0
-    if a.plan == "smoke":
-        s.idle(2.0)
-        s.upload(jpeg_encode(ref, "640x480", q), "640x480", seq)
-        s.idle(3.0)
-        s.page_load(page_sizes(cfg)[2])
-        s.idle(2.0)
-    elif a.plan == "demo":
-        pages = page_sizes(cfg)
-        s.idle(5.0)
-        for res, page in zip([resolutions[-1], resolutions[0], resolutions[len(resolutions) // 2]],
-                             [pages[2], pages[4], pages[1]]):
-            s.upload(jpeg_encode(ref, res, q), res, seq)
+    for st in steps:
+        if st[0] == "markers":
+            s.markers()
+        elif st[0] == "idle":
+            s.idle(st[1])
+        elif st[0] == "sleep":
+            time.sleep(st[1])
+        elif st[0] == "upload":
+            s.upload(jpeg_encode(ref, st[1], q), st[1], seq)
             seq += 1
-            time.sleep(GAP_MIN)
-            s.page_load(page)
-            time.sleep(GAP_MIN)
-    else:
-        s.idle(IDLE_S)
-        order = [r for r in resolutions for _ in range(REPS)]
-        rng.shuffle(order)
-        for i, res in enumerate(order):
-            s.upload(jpeg_encode(ref, res, q), res, seq)
-            seq += 1
-            time.sleep(float(rng.uniform(GAP_MIN, GAP_MAX)))
-            if (i + 1) % len(resolutions) == 0:                      # background block
-                for n in rng.permutation(page_sizes(cfg)):
-                    s.page_load(int(n))
-                time.sleep(GAP_MIN)
-                s.ping("ping_large", *PING_LARGE)
-                time.sleep(GAP_MIN)
-                s.ping("ping_small", *PING_SMALL)
-                s.idle(IDLE_S)
-    s.markers()
+        elif st[0] == "page":
+            s.page_load(st[1])
+        elif st[0] == "ping":
+            s.ping(*st[1:])
     s.close()
-    print(f"done: {seq if a.plan != 'smoke' else 1} uploads -> {out}")
+    print(f"done: {seq} uploads -> {out}")
 
 
 if __name__ == "__main__":

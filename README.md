@@ -160,6 +160,11 @@ python -m replay.run --pcap data/runs/demo_dongle/net.pcap --video data/runs/dem
     - 보드 혼자 16분 라이브를 돌렸다. seed는 보정에 쓰지 않은 것이다.
     - 결과: 업로드 24/24, 오탐 0, 감지 지연 중앙값 168 ms. 라이브 event는 녹화 replay와 같았다.
     - 원격 클라이언트는 브라우저로 본다(`demo/web.py`).
+    - 1080p 이상 업로드로 보드 세션 2개를 더 돌렸다(각 16분). 업로드 40/40을 감지했고, 오탐은 "오래된 MPDU" 규칙을 넣은 뒤 0이었다.
+  - **다른 기기(Wi-Fi 7)에서도 동작한다**(2026-12-03, `docs/live_demo.md`).
+    - spark3의 무선(MT7925, EHT)을 업로더로 썼다. 보정값은 보드 세션에서 정한 그대로다.
+    - 업로드 19/19, 오탐 0이었다.
+    - BlockAck는 legacy 속도로 오갔다. spark3는 256비트 비트맵을 썼다.
 - 실측 캡처(`docs/real_capture_spark3.md`): 연구실 머신 spark3의 내장 Wi-Fi(MT7925)로 실제 업로드 패킷을 잡았다.
   - 합성 보정 그대로 적용한 결과: window model 10/10(오탐 4), rule 5/10(오탐 0).
   - 실측 업로드 버스트로 만든 오프라인 데모(composite)에서 net event 2/2, alert 1건(S1)이 나왔다.

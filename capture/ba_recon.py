@@ -25,6 +25,17 @@ BlockAck is skipped if a decoded frame of the same flow carried it since that fl
 2026-12-03 the check used every decoded frame of the whole capture, so an SN that came round again after the 4096
 wrap was dropped too: 435 and 2715 downlink MPDUs in dongle_calib1/2, of which 0 and 22 were real duplicates.)
 
+Stale MPDUs (stale_s, 2026-12-03): when the device has had no captured BlockAck at all (any flow, either direction)
+for stale_s or more, the SNs below a new BlockAck's SSN were acknowledged by BlockAcks the sniffer missed, so they were
+sent at an unknown time before that silence -- typically the tail of a transfer that ended long ago. (Only the flow's
+own gap is not enough: during a page load the sniffer can miss one flow's BlockAcks for 0.1 s while the other flow's
+keep coming; dropping those SNs cut the page load's downlink and made it look like an upload, dongle_calib1/seg3.) Placing them just before the new BlockAck
+made a burst out of nothing (data/runs/live_hd5: 5.16 s after an upload, a BlockAck with 1 new MPDU and SSN 104 above
+the last captured one gave 105 "uplink MPDUs in 6 ms" and a false upload). Those SNs are left out and counted
+(StreamReconstructor.stale); SNs from the SSN up are the A-MPDU this BlockAck answers and stay. With stale_s =
+net_event.count_rule.burst_gap_s the rule changes nothing below that gap: there, any placement in (previous BlockAck,
+this BlockAck] lies within one burst gap, so burst membership is the same.
+
 StreamReconstructor is the online form (live sniffer, replay): frames go in in capture order and come out in time
 order once no later BlockAck can place a pseudo frame before them. reconstruct() runs it over a whole capture. A
 stream that already holds pseudo frames (a recon.pcap) passes through unchanged, so applying it twice is harmless.
@@ -62,6 +73,7 @@ class MpduProgress:
     tid: int
     sns: list[int]
     decoded: set = field(default_factory=set)   # SNs of sns the sniffer decoded itself (no pseudo frame)
+    stale: set = field(default_factory=set)     # SNs of sns below the SSN after a gap >= stale_s (no pseudo frame)
 
 
 BA_COMPRESSED = 0x2      # BlockAck Control bits 1-4 "BA Type" (IEEE 802.11ax): 0 Basic, 1 Extended Compressed,
@@ -105,10 +117,12 @@ def parse_ba(mac: bytes) -> Optional[tuple[str, str, int, int, int]]:
 class BaReconstructor:
     """Feed MAC frames (radiotap stripped) in capture order; returns the MPDUs each BlockAck reveals."""
 
-    def __init__(self, devices: Iterable[str]):
+    def __init__(self, devices: Iterable[str], stale_s: Optional[float] = None):
         self.devices = {normalize_mac(d) for d in devices}
+        self.stale_s = stale_s                               # None: keep every SN (module docstring, "Stale MPDUs")
         self.state: dict[tuple, tuple[int, float]] = {}      # (device, peer, direction, tid) -> (highest SN, ts)
         self.seen: dict[tuple, set] = {}                     # same key -> SNs decoded since that flow's last BlockAck
+        self.last_ba: dict[str, float] = {}                  # device -> time of its last captured BlockAck (any flow)
 
     def _flow(self, ta: str, ra: str, tid: int) -> Optional[tuple]:
         if ta in self.devices:
@@ -132,6 +146,8 @@ class BaReconstructor:
         if key is None:
             return None
         dev, peer, direction, _ = key
+        quiet = ts - self.last_ba.get(dev, float("-inf"))      # time since the device's previous BlockAck, any flow
+        self.last_ba[dev] = ts
         high = (ssn + bitmap.bit_length() - 1) % SN_MOD      # empty bitmap -> SSN - 1
         prev = self.state.get(key)
         if prev is None:
@@ -144,8 +160,12 @@ class BaReconstructor:
         self.state[key] = (high, ts)
         sns = [(prev[0] + 1 + i) % SN_MOD for i in range(delta)]
         seen = self.seen.pop(key, set())
+        stale: set = set()
+        below = (ssn - prev[0] - 1) % SN_MOD                 # SNs prev_high+1 .. SSN-1, if the SSN lies past prev_high
+        if self.stale_s is not None and quiet >= self.stale_s and below < delta:
+            stale = set(sns[:below])
         return MpduProgress(ts, max(prev[1], ts - PPDU_MAX_S), dev, peer, direction, tid, sns,
-                            {sn for sn in sns if sn in seen})
+                            {sn for sn in sns if sn in seen}, stale)
 
 
 def pseudo_frames(p: MpduProgress) -> list[tuple[float, bytes]]:
@@ -155,7 +175,7 @@ def pseudo_frames(p: MpduProgress) -> list[tuple[float, bytes]]:
     n = len(p.sns)
     return [(p.t_from + (p.ts - p.t_from) * (i + 1) / n,
              _RT + build_dot11_header(2, QOS_DATA, a1, a2, p.peer, to_ds=up, from_ds=not up, protected=True, seq=sn))
-            for i, sn in enumerate(p.sns) if sn not in p.decoded]
+            for i, sn in enumerate(p.sns) if sn not in p.decoded and sn not in p.stale]
 
 
 def decoded_qos_data(mac: bytes) -> Optional[tuple[str, str, int, int]]:
@@ -181,8 +201,9 @@ class StreamReconstructor:
     input + pseudo frames.
     """
 
-    def __init__(self, devices: Iterable[str]):
-        self.rec = BaReconstructor(devices)
+    def __init__(self, devices: Iterable[str], stale_s: Optional[float] = None):
+        self.rec = BaReconstructor(devices, stale_s)
+        self.stale: Counter = Counter()                      # (device, direction) -> stale SNs left out
         self.heap: list[tuple[float, int, int, bytes]] = []  # (ts, 0 input | 1 pseudo, arrival no., radiotap + MAC)
         self.n = 0
         self.latest = float("-inf")
@@ -215,6 +236,7 @@ class StreamReconstructor:
             if p is not None:
                 fr = pseudo_frames(p)
                 self.counts[(p.device, p.direction)] += len(fr)
+                self.stale[(p.device, p.direction)] += len(p.stale)
                 for t, f in fr:
                     self._put(t, 1, f)
         return self.release(self.latest - PPDU_MAX_S)
@@ -230,10 +252,10 @@ class StreamReconstructor:
         return self.release(float("inf"))
 
 
-def reconstruct(frames: Iterable[tuple[float, bytes]], devices: Iterable[str]
+def reconstruct(frames: Iterable[tuple[float, bytes]], devices: Iterable[str], stale_s: Optional[float] = None
                 ) -> tuple[list[tuple[float, bytes]], Counter]:
     """frames: (ts, radiotap + MAC bytes). Returns input frames + pseudo data frames sorted by time, and counts."""
-    sr = StreamReconstructor(devices)
+    sr = StreamReconstructor(devices, stale_s)
     out: list[tuple[float, bytes]] = []
     for ts, data in frames:
         out += sr.push(ts, data)
@@ -241,9 +263,18 @@ def reconstruct(frames: Iterable[tuple[float, bytes]], devices: Iterable[str]
     return out, sr.counts
 
 
-def iter_packets_recon(f: BinaryIO, allow: MacAllowlist) -> Iterator[PacketRecord]:
+def stale_s_from_config(cfg: dict) -> Optional[float]:
+    """capture.ba_recon_stale_s; null keeps every SN (the behaviour before 2026-12-03)."""
+    v = cfg["capture"].get("ba_recon_stale_s")
+    if isinstance(v, str):
+        from common.config import TBDError
+        raise TBDError(["capture.ba_recon_stale_s"])
+    return None if v is None else float(v)
+
+
+def iter_packets_recon(f: BinaryIO, allow: MacAllowlist, stale_s: Optional[float] = None) -> Iterator[PacketRecord]:
     """capture.pcap_io.iter_packets with the allowlisted devices' MPDUs rebuilt from BlockAcks (replay.run)."""
-    sr = StreamReconstructor(sorted(allow.macs))
+    sr = StreamReconstructor(sorted(allow.macs), stale_s)
 
     def emit(frames: list[tuple[float, bytes]]) -> Iterator[PacketRecord]:
         for ts, data in frames:
@@ -263,12 +294,13 @@ def main() -> None:
     ap.add_argument("--in", dest="inp", required=True)
     ap.add_argument("--out", required=True)
     ap.add_argument("--device", action="append", required=True)
+    ap.add_argument("--stale-s", type=float, help="leave out stale SNs (module docstring); default: keep all")
     a = ap.parse_args()
     raw = list(iter_raw(open(a.inp, "rb")))
     if any(lt != LINKTYPE_IEEE802_11_RADIOTAP for _ts, _d, _o, lt in raw):
         raise SystemExit("need a radiotap capture (linktype 127)")
     frames = [(ts, data) for ts, data, _orig, _lt in raw]
-    sr = StreamReconstructor(a.device)
+    sr = StreamReconstructor(a.device, a.stale_s)
     out = []
     for ts, data in frames:
         out += sr.push(ts, data)
@@ -277,6 +309,8 @@ def main() -> None:
     for (dev, d), n in sorted(sr.counts.items()):
         print(f"{dev} {d}: {n} MPDUs reconstructed")
     print("BlockAcks by BA Type (2 = Compressed, the only one used):", dict(sorted(sr.ba_types.items())))
+    if a.stale_s is not None:
+        print("stale SNs left out:", {d: n for (_dev, d), n in sorted(sr.stale.items())})
     print(f"{len(frames)} input frames -> {len(out)} frames in {a.out}")
 
 

@@ -89,6 +89,7 @@ def main() -> None:
     ap.add_argument("--out")
     ap.add_argument("--offset", type=float, help="known clock offset uploader - sniffer [s] (skips the markers)")
     ap.add_argument("--ba-recon", action="store_true", help="reconstruct MPDUs from BlockAcks (capture/ba_recon)")
+    ap.add_argument("--stale-s", type=float, help="with --ba-recon: capture.ba_recon_stale_s (= count_rule burst_gap_s)")
     a = ap.parse_args()
     S = Path(a.session)
     dev = a.device.lower()
@@ -107,7 +108,7 @@ def main() -> None:
     edges = [-np.inf] + cuts + [np.inf]
     raw = list(iter_raw(open(S / a.pcap, "rb")))
     if a.ba_recon:
-        frames, counts = reconstruct([(ts, d) for ts, d, _o, _lt in raw], [dev])
+        frames, counts = reconstruct([(ts, d) for ts, d, _o, _lt in raw], [dev], a.stale_s)
         print("BA reconstruction:", {d: n for (_dev, d), n in counts.items()})
         raw = [(ts, d, len(d), LINKTYPE_IEEE802_11_RADIOTAP) for ts, d in frames]
     allow = MacAllowlist([dev])
@@ -134,7 +135,7 @@ def main() -> None:
                          "pcap": str(pcap), "labels": str(S / f"{tag}.labels.jsonl"),
                          "background": str(S / f"{tag}.background.jsonl"), "t0": frames[0][0],
                          "uploads": len(u), "clock_offset_s": off, "source": "real",
-                         **({"recon": "ba"} if a.ba_recon else {})})
+                         **({"recon": "ba", "stale_s": a.stale_s} if a.ba_recon else {})})
         print(f"{tag}: {len(frames)} frames, {len(u)} uploads, {len(b)} background, split {split}")
     if a.out:
         with open(a.out, "a") as f:

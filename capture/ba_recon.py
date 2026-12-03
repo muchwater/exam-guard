@@ -19,13 +19,23 @@ evenly over the A-MPDU that preceded the BlockAck: back to the previous BlockAck
 aPPDUMaxTime = 5.484 ms (IEEE 802.11-2016 Table 19-25, HT PHY characteristics). The input frames are kept, so the
 output pcap feeds every existing tool (net_event, tools/real_session, replay). Only frames of the given devices are
 used; the input should already be MAC-filtered at capture (tools/linux_monitor_capture.sh).
+
+A QoS Data frame the sniffer did decode (e.g. one sent at a legacy rate) is not counted twice: an SN revealed by a
+BlockAck is skipped if a decoded frame of the same flow carried it since that flow's previous BlockAck. (Until
+2026-12-03 the check used every decoded frame of the whole capture, so an SN that came round again after the 4096
+wrap was dropped too: 435 and 2715 downlink MPDUs in dongle_calib1/2, of which 0 and 22 were real duplicates.)
+
+StreamReconstructor is the online form (live sniffer, replay): frames go in in capture order and come out in time
+order once no later BlockAck can place a pseudo frame before them. reconstruct() runs it over a whole capture. A
+stream that already holds pseudo frames (a recon.pcap) passes through unchanged, so applying it twice is harmless.
 """
 from __future__ import annotations
 
 import argparse
+import heapq
 import struct
 from collections import Counter
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from typing import Iterable, Optional
 
 from capture.dot11 import LINKTYPE_IEEE802_11_RADIOTAP, build_dot11_header, build_radiotap, mac_str, parse_radiotap
@@ -35,6 +45,8 @@ from capture.pcap_io import iter_raw, write_pcap
 SN_MOD = 4096            # IEEE 802.11-2016 9.2.4.4.2: 12-bit sequence number
 HALF = SN_MOD // 2       # comparison range of sequence numbers (IEEE 802.11-2016 10.3.2.11.1: modulo 4096, half space)
 PPDU_MAX_S = 5.484e-3    # source: IEEE 802.11-2016 Table 19-25 aPPDUMaxTime (HT PHY)
+QOS_DATA = 8             # IEEE 802.11-2016 Table 9-1: data frame subtype 8 = QoS Data
+QOS_HDR = 26             # QoS Data MAC header without addr4: FC 2 + Duration 2 + 3 x addr 6 + SeqCtl 2 + QoS Ctl 2
 _RT = build_radiotap(None, None, None)
 
 
@@ -47,6 +59,7 @@ class MpduProgress:
     direction: str       # "up": device -> peer, "down": peer -> device
     tid: int
     sns: list[int]
+    decoded: set = field(default_factory=set)   # SNs of sns the sniffer decoded itself (no pseudo frame)
 
 
 def parse_ba(mac: bytes) -> Optional[tuple[str, str, int, int, int]]:
@@ -65,71 +78,133 @@ class BaReconstructor:
     def __init__(self, devices: Iterable[str]):
         self.devices = {normalize_mac(d) for d in devices}
         self.state: dict[tuple, tuple[int, float]] = {}      # (device, peer, direction, tid) -> (highest SN, ts)
+        self.seen: dict[tuple, set] = {}                     # same key -> SNs decoded since that flow's last BlockAck
+
+    def _flow(self, ta: str, ra: str, tid: int) -> Optional[tuple]:
+        if ta in self.devices:
+            return ta, ra, "up", tid
+        if ra in self.devices:
+            return ra, ta, "down", tid
+        return None
 
     def feed(self, ts: float, mac: bytes) -> Optional[MpduProgress]:
+        d = decoded_qos_data(mac)
+        if d is not None:
+            key = self._flow(*d[:3])
+            if key is not None:
+                self.seen.setdefault(key, set()).add(d[3])
+            return None
         ba = parse_ba(mac)
         if ba is None:
             return None
         ra, ta, tid, ssn, bitmap = ba
-        if ra in self.devices:
-            dev, peer, direction = ra, ta, "up"
-        elif ta in self.devices:
-            dev, peer, direction = ta, ra, "down"
-        else:
+        key = self._flow(ta=ra, ra=ta, tid=tid)              # the BlockAck's recipient (RA) sent the data
+        if key is None:
             return None
+        dev, peer, direction, _ = key
         high = (ssn + bitmap.bit_length() - 1) % SN_MOD      # empty bitmap -> SSN - 1
-        key = (dev, peer, direction, tid)
         prev = self.state.get(key)
         if prev is None:
             self.state[key] = (high, ts)
+            self.seen.pop(key, None)
             return None
         delta = (high - prev[0]) % SN_MOD
         if delta == 0 or delta >= HALF:                      # same scoreboard again, or an older BlockAck
             return None
         self.state[key] = (high, ts)
-        return MpduProgress(ts, max(prev[1], ts - PPDU_MAX_S), dev, peer, direction, tid,
-                            [(prev[0] + 1 + i) % SN_MOD for i in range(delta)])
+        sns = [(prev[0] + 1 + i) % SN_MOD for i in range(delta)]
+        seen = self.seen.pop(key, set())
+        return MpduProgress(ts, max(prev[1], ts - PPDU_MAX_S), dev, peer, direction, tid, sns,
+                            {sn for sn in sns if sn in seen})
 
 
 def pseudo_frames(p: MpduProgress) -> list[tuple[float, bytes]]:
+    """One header-only frame per new MPDU the sniffer did not decode, evenly over [t_from, ts]."""
     up = p.direction == "up"
     a1, a2 = (p.peer, p.device) if up else (p.device, p.peer)
     n = len(p.sns)
     return [(p.t_from + (p.ts - p.t_from) * (i + 1) / n,
-             _RT + build_dot11_header(2, 8, a1, a2, p.peer, to_ds=up, from_ds=not up, protected=True, seq=sn))
-            for i, sn in enumerate(p.sns)]
+             _RT + build_dot11_header(2, QOS_DATA, a1, a2, p.peer, to_ds=up, from_ds=not up, protected=True, seq=sn))
+            for i, sn in enumerate(p.sns) if sn not in p.decoded]
 
 
-def _decoded_qos_sn(mac: bytes) -> Optional[tuple[str, str, int]]:
-    """(TA, RA, SN) of a QoS data frame the sniffer did decode (e.g. legacy-rate), to avoid counting it twice."""
-    if len(mac) < 26 or (mac[0] >> 2) & 3 != 2 or not (mac[0] >> 4) & 0x8:
+def decoded_qos_data(mac: bytes) -> Optional[tuple[str, str, int, int]]:
+    """(TA, RA, TID, SN) of a QoS Data frame the sniffer decoded (not a pseudo frame); None otherwise."""
+    if len(mac) <= QOS_HDR or (mac[0] >> 2) & 3 != 2 or (mac[0] >> 4) & 0xF != QOS_DATA:
         return None
-    return mac_str(mac[10:16]), mac_str(mac[4:10]), struct.unpack_from("<H", mac, 22)[0] >> 4
+    return mac_str(mac[10:16]), mac_str(mac[4:10]), mac[24] & 0xF, struct.unpack_from("<H", mac, 22)[0] >> 4
+
+
+def is_pseudo(mac: bytes) -> bool:
+    """A frame made by this module: protected QoS Data with no body (a real one carries at least CCMP header + MIC)."""
+    return (len(mac) == QOS_HDR and (mac[0] >> 2) & 3 == 2 and (mac[0] >> 4) & 0xF == QOS_DATA
+            and bool(mac[1] & 0x40))
+
+
+class StreamReconstructor:
+    """Online reconstruction: push() frames in capture order, get input + pseudo frames back in time order.
+
+    A pseudo frame lies at most PPDU_MAX_S before the BlockAck that reveals it, so once the capture has reached time T,
+    every frame up to T - PPDU_MAX_S is final. push() returns those; release(t) returns the frames up to t (a live
+    caller passes its clock minus the capture delivery delay, so frames come out while the air is quiet); flush()
+    returns the rest. On equal times an input frame comes before a pseudo frame, as in a stable sort of
+    input + pseudo frames.
+    """
+
+    def __init__(self, devices: Iterable[str]):
+        self.rec = BaReconstructor(devices)
+        self.heap: list[tuple[float, int, int, bytes]] = []  # (ts, 0 input | 1 pseudo, arrival no., radiotap + MAC)
+        self.n = 0
+        self.latest = float("-inf")
+        self.counts: Counter = Counter()                     # (device, direction) -> pseudo frames made
+        self.passthrough = False                             # input already reconstructed
+
+    def _put(self, ts: float, kind: int, data: bytes) -> None:
+        heapq.heappush(self.heap, (ts, kind, self.n, data))
+        self.n += 1
+
+    def push(self, ts: float, data: bytes) -> list[tuple[float, bytes]]:
+        self._put(ts, 0, data)
+        self.latest = max(self.latest, ts)
+        try:
+            rt_len, _ = parse_radiotap(data)
+        except ValueError:
+            return self.release(self.latest - PPDU_MAX_S)
+        mac = data[rt_len:]
+        if not self.passthrough and is_pseudo(mac):
+            self.passthrough = True
+            self.heap = [x for x in self.heap if x[1] == 0]
+            heapq.heapify(self.heap)
+            self.counts.clear()
+        if not self.passthrough:
+            p = self.rec.feed(ts, mac)
+            if p is not None:
+                fr = pseudo_frames(p)
+                self.counts[(p.device, p.direction)] += len(fr)
+                for t, f in fr:
+                    self._put(t, 1, f)
+        return self.release(self.latest - PPDU_MAX_S)
+
+    def release(self, until: float) -> list[tuple[float, bytes]]:
+        out = []
+        while self.heap and self.heap[0][0] <= until:
+            ts, _k, _n, data = heapq.heappop(self.heap)
+            out.append((ts, data))
+        return out
+
+    def flush(self) -> list[tuple[float, bytes]]:
+        return self.release(float("inf"))
 
 
 def reconstruct(frames: Iterable[tuple[float, bytes]], devices: Iterable[str]
                 ) -> tuple[list[tuple[float, bytes]], Counter]:
     """frames: (ts, radiotap + MAC bytes). Returns input frames + pseudo data frames sorted by time, and counts."""
-    rec = BaReconstructor(devices)
-    out, pseudo, decoded = [], [], set()
+    sr = StreamReconstructor(devices)
+    out: list[tuple[float, bytes]] = []
     for ts, data in frames:
-        out.append((ts, data))
-        rt_len, _ = parse_radiotap(data)
-        mac = data[rt_len:]
-        d = _decoded_qos_sn(mac)
-        if d is not None:
-            decoded.add(d)
-        p = rec.feed(ts, mac)
-        if p is not None:
-            pseudo.append(p)
-    counts: Counter = Counter()
-    for p in pseudo:
-        ta, ra = (p.device, p.peer) if p.direction == "up" else (p.peer, p.device)
-        keep = [(t, f) for (t, f), sn in zip(pseudo_frames(p), p.sns) if (ta, ra, sn) not in decoded]
-        counts[(p.device, p.direction)] += len(keep)
-        out += keep
-    out.sort(key=lambda x: x[0])
-    return out, counts
+        out += sr.push(ts, data)
+    out += sr.flush()
+    return out, sr.counts
 
 
 def main() -> None:

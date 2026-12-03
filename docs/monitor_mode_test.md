@@ -212,6 +212,9 @@ sudo rmmod rtl8xxxu && sudo insmod ./8192eu.ko      # 시험 후: sudo rmmod 819
 - 같은 계획(`--plan calib`)으로 seed만 바꿔 세션을 두 번 녹화했다: `dongle_calib1`(seed 1), `dongle_calib2`(seed 2).
 - 세션마다 업로드는 28회다. 해상도 6종 × 4회에 브라우징 중 업로드 4회(범위 밖)가 더해진다.
 - 보정과 평가는 범위 안의 업로드만 쓴다(2026-11-27 다시 실행). count_rule의 보정값과 결과는 범위를 정하기 전과 같았다.
+- 2026-12-03: BlockAck 복원의 중복 제거 버그를 고치고 다시 실행했다(`capture/ba_recon.py` docstring).
+  - 버그: 이미 복호된 프레임과 순번을 대조할 때 시간 제한이 없었다. 그래서 순번이 한 바퀴 돌아 같아진 downlink MPDU까지 지웠다(세션 1: 435개, 세션 2: 2,715개, 실제 중복은 0개와 22개).
+  - count_rule 결과는 같았다. window_model은 2 → 1만 바뀌었다(20/24·33/h → 22/24·37/h).
 - 한쪽 세션으로 보정하고 다른 쪽 세션으로 평가했다. 방향을 바꿔 두 번 했다.
 - 결과 파일:
   - 세션 1 → 2: `data/measured/eval_real_dongle_v1_*.json`, `configs/real_dongle_v1_derived.yaml`
@@ -222,7 +225,7 @@ sudo rmmod rtl8xxxu && sudo insmod ./8192eu.ko      # 시험 후: sudo rmmod 819
 | 1 → 2 | **count_rule** | **24/24** | **0** | MPDU ≥ 90, 비율 ≥ 0.592 | 0/4 |
 | 2 → 1 | **count_rule** | 22/24 (VGA 2회 놓침) | 1 (약 3.7/h) | MPDU ≥ 83, 비율 ≥ 0.626 | 0/4 |
 | 1 → 2 | window_model | 24/24 | 44/h | | 2/4 |
-| 2 → 1 | window_model | 20/24 | 33/h | | 2/4 |
+| 2 → 1 | window_model | 22/24 | 37/h | | 2/4 |
 
 - **count rule이 일반 업로드를 46/48 잡았고 오탐은 32분에 1건이었다.**
   - 이 오탐은 페이지 로드 중 downlink BA를 놓친 구간이다. uplink 84 MPDU, downlink 0으로 집계됐다.

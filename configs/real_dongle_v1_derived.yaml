@@ -15,5 +15,5 @@ net_event:
   window_model:
     path: data/models/net_logreg_dongle_v1.npz
     step_s: 1.0
-    threshold: 0.2102355348935689
+    threshold: 0.2098301934002427
     l2: 1.0

@@ -1,7 +1,7 @@
 """capture/ba_recon: MPDU progress from BlockAck scoreboards. Sequence numbers and times are TEST FIXTURES."""
 import struct
 
-from capture.ba_recon import PPDU_MAX_S, BaReconstructor, parse_ba, reconstruct
+from capture.ba_recon import PPDU_MAX_S, BaReconstructor, StreamReconstructor, parse_ba, pseudo_frames, reconstruct
 from capture.dot11 import build_ctrl_frame, build_dot11_header, build_radiotap
 from capture.macfilter import MacAllowlist
 from capture.pcap_io import read_pcap, write_pcap
@@ -67,3 +67,39 @@ def test_reconstructed_pcap_reads_as_uplink_data(tmp_path):
     assert all(1.0 <= x.ts <= 1.003 for x in up) and [x.ts for x in pk] == sorted(x.ts for x in pk)
     down = [x for x in pk if x.is_data and x.addr1 == DEV and x.from_ds]
     assert len(down) == 2
+
+
+def data_frame(ta: str, ra: str, sn: int, up: bool = True) -> bytes:
+    return RT + build_dot11_header(2, 8, ra, ta, AP, up, not up, True, seq=sn) + bytes(16)   # CCMP header + MIC
+
+
+def test_decoded_frame_is_skipped_only_within_its_own_blockack_interval():
+    frames = [(1.000, RT + ba(DEV, AP, 0, 1)),                                 # high 0
+              (1.001, data_frame(DEV, AP, 3)),                                 # decoded SN 3, acknowledged next
+              (1.003, RT + ba(DEV, AP, 1, (1 << 10) - 1)),                    # SN 1..10 -> 9 pseudo + decoded 3
+              (2.000, data_frame(DEV, AP, 20)),                                # decoded long before SN 20 comes
+              (2.500, RT + ba(DEV, AP, 11, 1)),                               # high 11 (SN 20 not acknowledged)
+              (3.000, RT + ba(DEV, AP, 12, (1 << 12) - 1))]                   # SN 12..23: SN 20 is a new MPDU
+    out, counts = reconstruct(frames, [DEV])
+    assert counts[(DEV, "up")] == 9 + 1 + 12
+
+
+def test_stream_matches_batch_and_is_idempotent():
+    frames = [(1.000 + 0.004 * i, RT + ba(DEV, AP, 8 * i, 0xFF)) for i in range(20)]
+    frames += [(1.001 + 0.004 * i, RT + ba(AP, DEV, 5 * i, 0x1F)) for i in range(20)]
+    frames.sort(key=lambda x: x[0])
+    rec, pseudo = BaReconstructor([DEV]), []
+    for ts, d in frames:
+        p = rec.feed(ts, d[len(RT):])
+        if p is not None:
+            pseudo += pseudo_frames(p)
+    batch = sorted(frames + pseudo, key=lambda x: x[0])                       # stable: input before pseudo
+    out, counts = reconstruct(frames, [DEV])
+    assert out == batch and counts[(DEV, "up")] == 19 * 8 and counts[(DEV, "down")] == 19 * 5
+    again, c2 = reconstruct(out, [DEV])                                        # a recon.pcap passes through
+    assert again == out and sum(c2.values()) == 0
+    sr, got = StreamReconstructor([DEV]), []                                   # released by an outside clock
+    for ts, d in frames:
+        got += sr.release(ts - PPDU_MAX_S - 1e-4)
+        got += sr.push(ts, d)
+    assert got + sr.flush() == out

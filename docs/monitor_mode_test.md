@@ -263,6 +263,7 @@ sudo rmmod rtl8xxxu && sudo insmod ./8192eu.ko      # 시험 후: sudo rmmod 819
 1. **데모 네트워크 경로는 보드 동글이다:** 동글 캡처 → `capture.ba_recon` → `count_rule`.
    - 녹화 절차: `docs/real_capture_runbook.md`의 "보드 동글만으로 녹화하는 경로"
    - 오프라인 데모: README의 "보드 동글 실측 패킷으로 오프라인 데모". 2026-11-27에 업로드 2/2가 event가 됐고 alert 1건이 났다.
+   - 라이브 데모(2026-12-03): `demo.live`가 BlockAck 복원을 스트리밍으로 한다. 16분 라이브에서 업로드 24/24, 오탐 0이었다(`docs/live_demo.md`).
    - spark3는 크기까지 필요할 때만 쓴다.
 2. **일반화 조건 (TBD):**
    - 상대 AP가 BlockAck를 legacy 속도로 보내야 한다. 이 AP는 24 Mb/s였다.

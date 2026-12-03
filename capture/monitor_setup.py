@@ -65,7 +65,8 @@ def iface_info(iface: str) -> str:
     return _run(["iw", "dev", iface, "info"], check=False)
 
 
-def set_monitor(iface: str, channel: int) -> None:
+def set_monitor(iface: str, channel: int, width: str = "HT20") -> None:
+    """width: iw channel type; HT20 as in tools/linux_monitor_capture.sh, which recorded the dongle sessions."""
     reason = iface_in_use(iface)
     if reason:
         raise SystemExit(f"refusing to reconfigure {iface}: {reason}")
@@ -74,7 +75,7 @@ def set_monitor(iface: str, channel: int) -> None:
     _run(["ip", "link", "set", iface, "down"], sudo=True)
     _run(["iw", "dev", iface, "set", "type", "monitor"], sudo=True)
     _run(["ip", "link", "set", iface, "up"], sudo=True)
-    _run(["iw", "dev", iface, "set", "channel", str(channel)], sudo=True)
+    _run(["iw", "dev", iface, "set", "channel", str(channel), width], sudo=True)
     info = iface_info(iface)
     if "type monitor" not in info:
         raise RuntimeError(f"{iface} did not enter monitor mode:\n{info}")

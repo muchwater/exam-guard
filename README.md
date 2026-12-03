@@ -39,7 +39,7 @@ fusion/     time-window fusion → alert, 반복 업로드에 걸친 좌석별 �
 synth/      측정 분포 기반 합성 pcap / keypoint 생성기
 synth/netsim/  명세 기반 802.11 + TCP 시뮬레이터: 이미지 업로드·브라우징 pcap(실측 전 단계, docs/netsim_model.md)
 datasets/   공개 데이터 index (ExamCheat-MultiV, CC BY-SA 4.0)
-demo/       live 데모(자동 녹화) + 화면(영상 overlay, network timeline, alert log)
+demo/       live 데모(자동 녹화) + 화면(영상 overlay, network timeline, alert log) + 브라우저 화면(web: 원격 클라이언트용)
 replay/     녹화된 pcap + 영상으로 전체 pipeline 재생(오프라인 데모)
 tools/      TBD 목록, 좌석 표시, 카메라 지연·시계 오차 측정, 연기 cue, RTT/HTTP·TLS 바이트 측정,
             ExamCheat pose 추출·통계, 대용 페이지 이미지, offline 데모 세션 생성(합성 또는 실측 패킷),
@@ -53,7 +53,8 @@ common/     공통 event 타입, config(TBD 검사), latency 기록
 config는 겹쳐 쓴다(`--config`를 여러 번 주면 뒤의 것이 앞의 것을 덮는다).
 - `configs/default.yaml`: 실제 시스템용. 근거가 없는 값은 TBD로 남긴다.
 - `configs/netsim_v1_derived.yaml`: 합성 데이터에서 유도한 network detector 값. 잠정값이다.
-- `configs/real_dongle_v1_derived.yaml`: 보드 동글로 녹화한 실측 세션에서 보정한 값. detector는 `count_rule`이다.
+- `configs/real_dongle_v1_derived.yaml`: 보드 동글로 녹화한 실측 세션에서 보정한 값. detector는 `count_rule`이고 `capture.ba_recon`이 켜져 있다.
+- `configs/rubik_live.yaml`: 보드 라이브 데모의 캡처 전달 지연(`capture.delivery_delay_s`, 보드에서 측정).
 - `configs/examcheat.yaml`: ExamCheat-MultiV에서 측정한 B1 임계값 제안.
 
 ## 설치
@@ -76,8 +77,18 @@ python -m capture.sniffer --out data/raw/x.pcap            # 단독: 캡처
 python -m net_event.detector data/raw/x.pcap               # 단독: network detector
 python -m vision.pipeline --video data/raw/a.mp4           # 단독: vision
 python -m replay.run --pcap x.pcap --video a.mp4 --out data/runs/r1 --render   # 오프라인 전체
-sudo -E .venv/bin/python -m demo.live --run data/runs/live_001                 # 라이브(자동 녹화)
+.venv/bin/python -m demo.live --run data/runs/live_001 --config ... --monitor --web 8765   # 라이브(자동 녹화, 아래)
 ```
+### 라이브 데모 (보드 동글, 브라우저 화면)
+```bash
+bash tools/live_session.sh live_demo demo 1 <보드 유선 인터페이스>   # 보드가 업로드 3회·페이지 로드 3회를 하는 동안 라이브 감지
+ssh -N -L 8765:127.0.0.1:8765 rubik                                 # 원격 클라이언트에서. 그다음 http://localhost:8765
+```
+- `demo.live`가 동글을 monitor 모드로 바꾸고 BlockAck로 MPDU를 실시간 복원한다. 판정은 `count_rule`이 하고, 결과는 브라우저로 보낸다(`demo/web.py`).
+- 녹화된 `capture.pcap`을 `replay.run`으로 다시 돌리면 라이브와 같은 event가 나온다.
+- 다른 기기로 시연하는 방법, tailnet으로 보는 방법, 시연 전 점검은 `docs/live_demo.md`에 있다.
+- 웹 화면은 녹화 재생에도 붙는다: `replay.run ... --speed 1 --web 8765`.
+
 ### 하드웨어 없이 전체 흐름 (합성 패킷 + ExamCheat 영상)
 ```bash
 python -m synth.netsim.dataset --out data/synth/netsim_v1 --runs-per-preset 8 --browse-duration 300 --workers 24
@@ -109,7 +120,7 @@ python -m replay.run --pcap data/runs/demo_dongle/net.pcap --video data/runs/dem
 - 동글은 업로드 데이터를 복호하지 못한다. 그래서 BlockAck로 MPDU 수를 복원한 `recon.pcap`을 쓰고, detector는 `count_rule`이다.
 - 실측 업로드 버스트를 영상 클립의 시점에 맞춰 옮긴 composite다. 버스트 안의 패킷과 간격은 실제 값이다.
 - 2026-11-27 결과: UXGA 업로드 2회가 모두 `count_rule` event가 됐고, alert 1건(S1)이 났다.
-- 라이브(`demo.live`)는 BlockAck 복원을 거치지 않으므로 동글로는 업로드를 잡지 못한다. 데모는 녹화 재생으로 한다.
+- 같은 경로를 라이브로 돌리는 방법은 위 "라이브 데모"에 있다.
 
 `session.yaml`에는 데모 전용 값(fusion pre/post 0, min_duration 0)이 들어 있다. 실측값이 아니므로 파일 안에 그렇게 표시해 두었다. ExamCheat 영상을 보여 줄 때는 CC BY-SA 4.0 출처를 함께 표기한다.
 
@@ -125,7 +136,7 @@ python -m replay.run --pcap data/runs/demo_dongle/net.pcap --video data/runs/dem
 - **NPU + fallback**: pose는 QNN HTP 상주 runner로 돌린다. 실패하면 ONNX Runtime CPU로 넘어간다. stage별 latency(ms)를 `latency.csv`로 남긴다.
 - **개인정보**: kernel BPF(`wlan addr1/addr2 <우리 MAC>`)로 다른 기기의 frame을 수집 단계에서 버리고, 읽을 때 한 번 더 거른다. allowlist가 비어 있으면 캡처를 거부한다.
 
-## 현재 상태 (2026-11-27)
+## 현재 상태 (2026-12-03)
 - 이상 행동: **B1 고개 숙임 유지 + B2 안경 만지기**로 확정했다.
   - ExamCheat-MultiV에서 B1 `head_drop`은 정상 필기와 구분되지 않았다(frame AUC 0.506).
   - B2는 데이터셋에 양성 샘플이 없다.
@@ -142,6 +153,10 @@ python -m replay.run --pcap data/runs/demo_dongle/net.pcap --video data/runs/dem
   - **대안: BlockAck 순번으로 MPDU 수를 복원한다(`capture/ba_recon.py`).** spark3 실측과 비교해 순번 개수가 거의 일치했다.
   - 보드 혼자 녹화한 세션 2개로 세션 단위 교차평가를 했다(`count_rule`). 일반 업로드 46/48, 오탐 32분에 1건.
   - **데모 네트워크 경로로 쓴다**(위 "보드 동글 실측 패킷으로 오프라인 데모").
+  - **라이브로 돈다**(2026-12-03, `docs/live_demo.md`).
+    - 보드 혼자 16분 라이브를 돌렸다. seed는 보정에 쓰지 않은 것이다.
+    - 결과: 업로드 24/24, 오탐 0, 감지 지연 중앙값 168 ms. 라이브 event는 녹화 replay와 같았다.
+    - 원격 클라이언트는 브라우저로 본다(`demo/web.py`).
 - 실측 캡처(`docs/real_capture_spark3.md`): 연구실 머신 spark3의 내장 Wi-Fi(MT7925)로 실제 업로드 패킷을 잡았다.
   - 합성 보정 그대로 적용한 결과: window model 10/10(오탐 4), rule 5/10(오탐 0).
   - 실측 업로드 버스트로 만든 오프라인 데모(composite)에서 net event 2/2, alert 1건(S1)이 나왔다.

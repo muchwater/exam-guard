@@ -20,7 +20,8 @@ are used (net_event.labels.in_scope); the window model alone still trains on eve
     min_up_share      = up_share cut that maximizes F1 over all bursts with >= min_up_mpdus uplink MPDUs
                         (positive = burst overlapping an upload; bursts on out-of-scope uploads are left out)
     detector          = count_rule when every run is BlockAck-reconstructed (index "recon": "ba"): its pseudo
-                        frames carry no size, so the size-based detectors do not apply
+                        frames carry no size, so the size-based detectors do not apply; capture.ba_recon is then
+                        set too, so the live sniffer and replay reconstruct the same way from a raw capture
   window model:
     step_s            = min(windows_s): with evaluations every shortest window, every upload overlaps
                         the shortest window of some evaluation
@@ -234,7 +235,7 @@ def main() -> None:
         "count_rule": {"burst_gap_s": gap, "min_up_mpdus": cr["min_up_mpdus"], "min_up_share": cr["min_up_share"]},
         "window_model": {"path": a.model_out, "step_s": step, "threshold": thr, "l2": l2_best}}}
     if all(r.get("recon") == "ba" for r in runs):
-        overlay["net_event"] = {"detector": "count_rule", **overlay["net_event"]}
+        overlay = {"capture": {"ba_recon": True}, "net_event": {"detector": "count_rule", **overlay["net_event"]}}
     kinds = {r.get("source", "synthetic") for r in runs}
     banner = ("DERIVED FROM REAL CAPTURES (tools/real_session)" if kinds == {"real"} else
               "DERIVED FROM SYNTHETIC DATA - provisional until real captures exist" if kinds == {"synthetic"} else

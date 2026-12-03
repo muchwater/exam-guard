@@ -1,0 +1,12 @@
+# Live demo on the Rubik Pi 3 (demo.live): host-specific timing of the board's own dongle capture.
+# Use together with configs/site_rubik.yaml (not committed: interface, channel, team MACs) and
+# configs/real_dongle_v1_derived.yaml (count_rule thresholds, capture.ba_recon).
+capture:
+  delivery_delay_s: 0.05  # source: measured on the board 2026-12-03. capture.sniffer alone (1312 frames, 3 smoke
+                          #   uploads): arrival delay max 3.8 ms. Inside demo.live (data/runs/live_demo1, plan demo,
+                          #   1718 frames): p50 1.1 ms, p99 24.7 ms, max 36.5 ms -- the sniffer thread waits for the
+                          #   GIL while the pipeline handles a burst -> 50 ms > that max. Checked at 50 ms on
+                          #   live_calib3 (16 min, 10404 frames): p99 22.5 ms, max 42.4 ms, 0 late frames. Network
+                          #   only: with the camera pipeline in the same process it is not measured yet. Every live
+                          #   run re-measures it: <run>/live_stats.json network.arrival_delay_s and network.late
+                          #   (frames that came after their time was final; must stay 0, the page warns otherwise)

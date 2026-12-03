@@ -52,7 +52,7 @@ def test_synth_replay_detects_every_upload_and_fuses(tmp_path):
             for i, t in enumerate(np.arange(0, 60, 0.5)):
                 yield i, float(t), None
 
-    pipe = Pipeline(cfg, with_vision=False)
+    pipe = Pipeline(cfg, with_vision=False, with_fusion=True)
     last = -1.0
     kinds = set()
     for ts, kind, item in merged_stream(str(tmp_path / "s.pcap"), MacAllowlist.from_config(cfg), FakeVideo()):

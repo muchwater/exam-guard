@@ -8,8 +8,12 @@ CLOCK_REALTIME of the capture host. The two streams are merged in timestamp orde
 sees exactly the sequence it saw live. If the two were recorded on different hosts, pass the measured
 clock offset with --video-offset (added to the video timestamps).
 
+With capture.ba_recon (board RTL8192EU dongle) the team devices' MPDUs are rebuilt from BlockAcks while reading, as
+the live sniffer does; a pcap that is already reconstructed (recon.pcap, make_demo_session) passes through unchanged.
+
 Outputs in --out: alerts.jsonl, net_events.jsonl, behavior_events.jsonl, seat_evidence.json (per-device seat
 ranking over repeated uploads, fusion/seat_evidence.py), latency.csv (+ render.mp4).
+--web [HOST:]PORT serves the browser view of demo.live (demo/web.py); use it with --speed 1.
 """
 from __future__ import annotations
 
@@ -22,6 +26,7 @@ from dataclasses import asdict
 from pathlib import Path
 from typing import Iterator, Optional
 
+from capture.ba_recon import iter_packets_recon
 from capture.macfilter import MacAllowlist
 from capture.pcap_io import iter_packets
 from common.config import load_config
@@ -34,14 +39,15 @@ from net_event.detector import build_detector
 log = logging.getLogger("replay")
 
 
-def merged_stream(pcap: str, allow: MacAllowlist, video_source) -> Iterator[tuple[float, str, object]]:
+def merged_stream(pcap: str, allow: MacAllowlist, video_source, ba_recon: bool = False
+                  ) -> Iterator[tuple[float, str, object]]:
     """Yield (ts, kind, item) for packets ("pkt") and frames ("frame") in global timestamp order.
 
     On equal timestamps the packet comes first (priority 0), so a frame sees every packet up to its time."""
     f = open(pcap, "rb")
 
     def pkts():
-        for p in iter_packets(f, allow):
+        for p in (iter_packets_recon(f, allow) if ba_recon else iter_packets(f, allow)):
             yield (p.ts, 0, "pkt", p)
 
     def frames():
@@ -60,10 +66,12 @@ def merged_stream(pcap: str, allow: MacAllowlist, video_source) -> Iterator[tupl
 class Pipeline:
     """Network + vision + fusion, driven by timestamped inputs (shared by replay and live demo)."""
 
-    def __init__(self, cfg: dict, with_vision: bool = True, latency: Optional[LatencyLog] = None):
+    def __init__(self, cfg: dict, with_vision: bool = True, latency: Optional[LatencyLog] = None,
+                 with_fusion: Optional[bool] = None):
+        """with_fusion: default = with_vision (alerts need behavior events; a network-only run needs no fusion.*)."""
         self.lat = latency or LatencyLog()
         self.net = build_detector(cfg)
-        self.fusion = TimeWindowFusion.from_config(cfg)
+        self.fusion = TimeWindowFusion.from_config(cfg) if (with_vision if with_fusion is None else with_fusion) else None
         self.vision = None
         self.evidence: Optional[SeatEvidence] = None
         if with_vision:
@@ -79,6 +87,8 @@ class Pipeline:
         out = []
         for e in evs:
             self.net_events.append(e)
+            if self.fusion is None:
+                continue
             with self.lat.stage("fusion"):
                 out += self.fusion.add_net(e, now)
                 if self.evidence is not None:
@@ -113,6 +123,13 @@ class Pipeline:
         self.alerts += a
         return a
 
+    def advance(self, now: float) -> list[Alert]:
+        """Time has passed without input up to `now` (live mode): close what that decides (not timed: it runs
+        every loop tick and would swamp the per-packet detector latency)."""
+        a = self._on_net(self.net.advance(now), now)
+        self.alerts += a
+        return a
+
     def finish(self, now: float) -> list[Alert]:
         a = self._on_net(self.net.flush(), now)
         if self.vision is not None:
@@ -138,6 +155,7 @@ def main() -> None:
     ap.add_argument("--speed", type=float, default=0.0, help="1.0 = real time, 0 = as fast as possible")
     ap.add_argument("--render", action="store_true", help="write render.mp4 with the demo view")
     ap.add_argument("--show", action="store_true", help="show the demo view in a window")
+    ap.add_argument("--web", metavar="[HOST:]PORT", help="serve the browser view (demo/web.py); default host 127.0.0.1")
     a = ap.parse_args()
     logging.basicConfig(level=logging.INFO, format="%(levelname)s %(message)s")
     cfg = load_config(*a.config)
@@ -169,23 +187,40 @@ def main() -> None:
         view = DemoView(cfg, out / "render.mp4" if a.render else None, show=a.show, fps=fps)
 
     allow = MacAllowlist.from_config(cfg)
+    web = None
+    if a.web:
+        from demo.web import WebState, serve
+        web = WebState(cfg, pipe, mode="replay", source=Path(a.pcap).name)
+        serve(web, a.web)
     wall0 = data0 = None
     last_ts = 0.0
-    for ts, kind, item in merged_stream(a.pcap, allow, video):
+    for ts, kind, item in merged_stream(a.pcap, allow, video, bool(cfg["capture"].get("ba_recon"))):
         if a.speed > 0:
             wall0, data0 = (time.monotonic(), ts) if wall0 is None else (wall0, data0)
             lag = (ts - data0) / a.speed - (time.monotonic() - wall0)
-            if lag > 0:
-                time.sleep(lag)
+            while lag > 0:                    # sleep in steps so the browser view keeps moving through quiet spells
+                step = min(lag, 0.1)
+                time.sleep(step)
+                lag -= step
+                if web:
+                    now = data0 + (time.monotonic() - wall0) * a.speed
+                    pipe.advance(now)
+                    web.sync(now)
         last_ts = ts
         if kind == "pkt":
             alerts = pipe.on_packet(item)
             if view:
                 view.on_packet(item)
+            if web:
+                web.on_packet(item)
         else:
             alerts = pipe.on_frame(*item)
             if view:
                 view.on_frame(item[1], item[2], pipe)
+            if web:
+                web.on_frame(item[1], item[2])
+        if web:
+            web.sync(ts)
         for al in alerts:
             print(f"[ALERT] t={al.ts:.3f} seat={al.seat} behavior={al.behavior.label} "
                   f"({al.behavior.t_start:.2f}-{al.behavior.t_end:.2f}) net=({al.net.t_start:.2f}-{al.net.t_end:.2f})")
@@ -193,6 +228,8 @@ def main() -> None:
                 view.on_alert(al)
     for al in pipe.finish(last_ts):
         print(f"[ALERT] t={al.ts:.3f} seat={al.seat} behavior={al.behavior.label}")
+    if web:
+        web.sync(last_ts, final=True)
     if view:
         view.close()
     if video:

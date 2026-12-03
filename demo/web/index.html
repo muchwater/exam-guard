@@ -1,0 +1,549 @@
+<!doctype html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>exam-guard 라이브</title>
+<style>
+:root {
+  color-scheme: light;
+  --page: #f9f9f7; --surface: #fcfcfb; --ink: #0b0b0b; --ink2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10);
+  --c1: #2a78d6; --c2: #eb6834; --c1-tint: #cde2fb; --c1-wash: rgba(42,120,214,0.16); --point: #c3c2b7;
+  --crit: #d03b3b; --warn: #fab219; --good: #0ca30c; --on-fill: #ffffff;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+    --c1: #3987e5; --c2: #d95926; --c1-tint: #1f3550; --c1-wash: rgba(57,135,229,0.22); --point: #6b6a64;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0d0d0d; --surface: #1a1a19; --ink: #f0efec; --ink2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10);
+  --c1: #3987e5; --c2: #d95926; --c1-tint: #1f3550; --c1-wash: rgba(57,135,229,0.22); --point: #6b6a64;
+}
+* { box-sizing: border-box; }
+html, body { margin: 0; }
+body {
+  background: var(--page); color: var(--ink);
+  font-family: system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", "Noto Sans CJK KR", "Malgun Gothic", sans-serif;
+  font-size: 15px; line-height: 1.45; font-variant-numeric: tabular-nums;
+}
+.wrap { max-width: 1680px; margin: 0 auto; padding: 16px; }
+header { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; margin-bottom: 14px; }
+header h1 { font-size: 20px; margin: 0; font-weight: 700; letter-spacing: -0.01em; }
+header .sub { color: var(--ink2); font-size: 13px; }
+header .right { margin-left: auto; display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
+.pill { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border-radius: 999px;
+        border: 1px solid var(--border); background: var(--surface); font-size: 13px; color: var(--ink2); }
+.dot { width: 8px; height: 8px; border-radius: 50%; background: var(--muted); }
+.pill.live .dot { background: var(--good); animation: pulse 1.6s infinite; }
+.pill.warn .dot { background: var(--warn); }
+.pill.off .dot { background: var(--crit); }
+@keyframes pulse { 50% { opacity: .35; } }
+.clock { font-size: 13px; color: var(--ink2); }
+button.theme { font: inherit; font-size: 13px; color: var(--ink2); background: var(--surface); border: 1px solid var(--border);
+               border-radius: 8px; padding: 3px 10px; cursor: pointer; }
+.banner { display: none; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 12px; margin-bottom: 14px;
+          background: var(--crit); color: var(--on-fill); font-size: 18px; font-weight: 700; }
+.banner.show { display: flex; animation: flash .6s ease-out; }
+.banner .ico { width: 26px; height: 26px; border-radius: 50%; background: var(--on-fill); color: var(--crit);
+               display: grid; place-items: center; font-weight: 800; }
+.banner .meta { font-weight: 500; font-size: 15px; opacity: .92; }
+@keyframes flash { from { transform: scale(1.015); } to { transform: none; } }
+.notice { display: none; padding: 10px 14px; border-radius: 10px; margin-bottom: 14px; border: 1px solid var(--border);
+          background: var(--surface); color: var(--ink2); font-size: 14px; }
+.notice.show { display: block; }
+.notice b { color: var(--ink); }
+.kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 12px; }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px 16px; min-width: 0; }
+.kpi .label { font-size: 13px; color: var(--ink2); }
+.kpi .value { font-size: 30px; font-weight: 700; letter-spacing: -0.02em; margin-top: 2px; }
+.kpi .value small { font-size: 15px; font-weight: 500; color: var(--ink2); margin-left: 2px; }
+.kpi .foot { font-size: 12.5px; color: var(--muted); margin-top: 2px; min-height: 1.2em; }
+h2 { font-size: 15px; margin: 0; font-weight: 650; }
+.card-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 14px; margin-bottom: 8px; }
+.card-head .hint { font-size: 12.5px; color: var(--muted); }
+.legend { display: flex; flex-wrap: wrap; gap: 4px 14px; font-size: 12.5px; color: var(--ink2); margin-left: auto; }
+.legend i { display: inline-block; width: 10px; height: 10px; border-radius: 2px; margin-right: 5px; vertical-align: -1px; }
+.legend i.band { background: var(--c1-wash); border: 1.5px solid var(--c1); }
+.legend i.ring { border: 1.5px dashed var(--ink2); background: transparent; }
+.row { display: grid; gap: 12px; margin-bottom: 12px; }
+.row.main { grid-template-columns: minmax(0, 1fr); }
+.row.three { grid-template-columns: minmax(260px, 0.9fr) minmax(300px, 1.1fr) minmax(320px, 1.2fr); }
+.chart { position: relative; width: 100%; }
+.chart canvas { display: block; width: 100%; }
+#tl-wrap { height: 300px; }
+#sc-wrap { height: 300px; }
+.tip { position: absolute; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border);
+       box-shadow: 0 4px 14px rgba(0,0,0,.12); border-radius: 8px; padding: 6px 9px; font-size: 12.5px; white-space: nowrap;
+       display: none; z-index: 2; }
+.tip b { font-weight: 650; }
+.verdict { display: inline-flex; align-items: center; gap: 8px; font-size: 17px; font-weight: 700; padding: 6px 12px;
+           border-radius: 10px; margin: 4px 0 12px; background: var(--grid); color: var(--ink2); }
+.verdict .ico { width: 20px; height: 20px; border-radius: 50%; display: grid; place-items: center; font-size: 13px;
+                font-weight: 800; background: var(--muted); color: var(--on-fill); }
+.verdict.hit { background: var(--crit); color: var(--on-fill); }
+.verdict.hit .ico { background: var(--on-fill); color: var(--crit); }
+.verdict.open { background: transparent; border: 1.5px dashed var(--ink2); color: var(--ink); }
+.verdict.open .ico { background: var(--ink2); }
+.meter { margin-bottom: 14px; }
+.meter .top { display: flex; justify-content: space-between; font-size: 13px; color: var(--ink2); margin-bottom: 4px; }
+.meter .top b { color: var(--ink); font-size: 15px; }
+.meter .track { position: relative; height: 12px; border-radius: 6px; background: var(--grid); }
+.meter .fill { position: absolute; left: 0; top: 0; bottom: 0; border-radius: 6px; background: var(--point); transition: width .2s; }
+.meter .fill.pass { background: var(--c1); }
+.meter .tick { position: absolute; top: -4px; bottom: -4px; width: 2px; background: var(--ink); }
+.meter .ticklab { position: absolute; top: 15px; transform: translateX(-50%); font-size: 11.5px; color: var(--ink2); white-space: nowrap; }
+.meter .scale { position: relative; height: 16px; }
+.decision-foot { font-size: 12.5px; color: var(--muted); border-top: 1px solid var(--grid); padding-top: 8px; margin-top: 4px; }
+table { width: 100%; border-collapse: collapse; font-size: 13px; }
+th { text-align: right; font-weight: 600; color: var(--ink2); padding: 4px 6px; border-bottom: 1px solid var(--axis); white-space: nowrap; }
+td { text-align: right; padding: 5px 6px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th:first-child, td:first-child { text-align: left; }
+tr.new td { animation: rowflash 2.5s ease-out; }
+@keyframes rowflash { from { background: var(--c1-tint); } to { background: transparent; } }
+.log-scroll { max-height: 300px; overflow: auto; }
+.empty { color: var(--muted); font-size: 13px; padding: 10px 2px; }
+.alerts { margin-top: 12px; }
+.alerts h3 { font-size: 13.5px; margin: 0 0 6px; }
+.alert-item { display: flex; gap: 8px; align-items: center; font-size: 13.5px; padding: 4px 0; border-bottom: 1px solid var(--grid); }
+.alert-item .ico { width: 18px; height: 18px; border-radius: 50%; background: var(--crit); color: var(--on-fill); display: grid;
+                   place-items: center; font-size: 12px; font-weight: 800; flex: none; }
+#video-card { display: none; }
+#video-card.on { display: block; }
+#video-card img { display: block; margin: 0 auto; max-width: 100%; max-height: 46vh; width: auto; height: auto; border-radius: 8px; }
+footer { color: var(--muted); font-size: 12.5px; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+@media (max-width: 1180px) {
+  .row.three { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
+  #log-card { grid-column: 1 / -1; }
+  .kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 720px) {
+  .row.three { grid-template-columns: minmax(0, 1fr); }
+  .kpi .value { font-size: 24px; }
+  #tl-wrap, #sc-wrap { height: 240px; }
+  .legend { margin-left: 0; }
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div>
+      <h1>exam-guard · 업로드 감지</h1>
+      <div class="sub" id="sub">Wi-Fi 패킷으로 "언제" 올렸는지 찾습니다</div>
+    </div>
+    <div class="right">
+      <span class="pill off" id="conn"><span class="dot"></span><span id="conn-text">연결 중</span></span>
+      <span class="clock" id="clock">--:--:--</span>
+      <button class="theme" id="theme" type="button">테마</button>
+    </div>
+  </header>
+
+  <div class="banner" id="banner" role="status" aria-live="assertive">
+    <span class="ico">!</span><span id="banner-title">업로드 감지</span><span class="meta" id="banner-meta"></span>
+  </div>
+  <div class="notice" id="notice"></div>
+
+  <section class="kpis">
+    <div class="card kpi"><div class="label">감지한 업로드</div><div class="value" id="k-events">0</div><div class="foot" id="k-events-foot">아직 없음</div></div>
+    <div class="card kpi"><div class="label">받은 프레임 (우리 기기만)</div><div class="value"><span id="k-frames">0</span><small>/s</small></div><div class="foot" id="k-frames-foot"></div></div>
+    <div class="card kpi"><div class="label">복원한 데이터 MPDU</div><div class="value"><span id="k-up">0</span><small>↑/s</small> <span id="k-down">0</span><small>↓/s</small></div><div class="foot" id="k-mpdu-foot"></div></div>
+    <div class="card kpi"><div class="label">감지 지연 (업로드 끝 → 판정)</div><div class="value"><span id="k-lat">–</span><small>ms</small></div><div class="foot" id="k-lat-foot">중앙값</div></div>
+  </section>
+
+  <section class="card" id="video-card" style="margin-bottom:12px">
+    <div class="card-head"><h2>카메라 (자세 · 좌석)</h2><span class="hint">영상에서는 "누가"를 찾습니다</span></div>
+    <img id="video" alt="카메라 영상과 자세 추정 결과">
+  </section>
+
+  <section class="row main">
+    <div class="card">
+      <div class="card-head">
+        <h2>최근 30초 트래픽</h2><span class="hint" id="tl-hint">0.1초마다 MPDU 수 · 위: 올림, 아래: 내려받음</span>
+        <div class="legend">
+          <span><i style="background:var(--c1)"></i>올림 (uplink)</span>
+          <span><i style="background:var(--c2)"></i>내려받음 (downlink)</span>
+          <span><i class="band"></i>업로드 판정</span>
+          <span><i class="ring"></i>판정 대기 중인 묶음</span>
+        </div>
+      </div>
+      <div class="chart" id="tl-wrap"><canvas id="tl"></canvas><div class="tip" id="tl-tip"></div></div>
+    </div>
+  </section>
+
+  <section class="row three">
+    <div class="card" id="decision">
+      <div class="card-head"><h2>최근 판정</h2><span class="hint" id="d-when"></span></div>
+      <div class="verdict" id="verdict"><span class="ico">–</span><span id="verdict-text">대기 중</span></div>
+      <div class="meter">
+        <div class="top"><span>올린 MPDU 수</span><b id="m-up-v">–</b></div>
+        <div class="track"><div class="fill" id="m-up-fill"></div><div class="tick" id="m-up-tick"></div></div>
+        <div class="scale"><span class="ticklab" id="m-up-lab"></span></div>
+      </div>
+      <div class="meter">
+        <div class="top"><span>올린 쪽 비율 (↑ / (↑+↓))</span><b id="m-sh-v">–</b></div>
+        <div class="track"><div class="fill" id="m-sh-fill"></div><div class="tick" id="m-sh-tick"></div></div>
+        <div class="scale"><span class="ticklab" id="m-sh-lab"></span></div>
+      </div>
+      <div class="decision-foot" id="d-foot">두 기준을 모두 넘으면 업로드로 판정합니다.</div>
+      <div class="decision-foot" style="border:0;padding-top:2px">올림이 10개 미만인 작은 묶음은 이 칸에 표시하지 않습니다 (판정에는 모두 들어갑니다).</div>
+    </div>
+
+    <div class="card">
+      <div class="card-head"><h2>모든 트래픽 묶음</h2><span class="hint" id="sc-hint">점 하나 = 0.1초 넘게 끊기지 않은 올림</span></div>
+      <div class="legend" style="margin:-2px 0 6px">
+        <span><i style="background:var(--c1);border-radius:50%"></i>업로드 판정</span>
+        <span><i style="background:var(--point);border-radius:50%"></i>업로드 아님</span>
+        <span><i style="background:var(--c1-tint)"></i>판정 영역</span>
+      </div>
+      <div class="chart" id="sc-wrap"><canvas id="sc"></canvas><div class="tip" id="sc-tip"></div></div>
+    </div>
+
+    <div class="card" id="log-card">
+      <div class="card-head"><h2>감지 기록</h2><span class="hint">최근 50건</span></div>
+      <div class="log-scroll">
+        <table>
+          <thead><tr><th>시각</th><th id="th-dev" style="display:none">기기</th><th>길이</th><th>↑ MPDU</th><th>↓ MPDU</th><th>비율</th><th>지연</th></tr></thead>
+          <tbody id="log"></tbody>
+        </table>
+        <div class="empty" id="log-empty">아직 감지한 업로드가 없습니다.</div>
+      </div>
+      <div class="alerts" id="alerts" style="display:none">
+        <h3>경고 (영상 + 패킷)</h3>
+        <div id="alert-list"></div>
+      </div>
+    </div>
+  </section>
+
+  <footer>
+    <span id="f-mode"></span><span id="f-det"></span><span id="f-chan"></span>
+    <span>기기 주소는 화면에 보내지 않습니다 (별칭만 표시).</span>
+  </footer>
+</div>
+
+<script>
+"use strict";
+const $ = (id) => document.getElementById(id);
+const S = { hello: null, status: null, bins: null, open: [], bursts: [], events: [], alerts: [], lastEventId: -1,
+            connected: false, gotUpdate: false };
+const BURST_KEEP = 5000;
+const VERDICT_HOLD_S = 5;   // display only: how long a detection stays in the decision card
+const NO_FRAME_WARN_S = 20; // display only: warn if not a single team-device frame arrived in this long
+const DECISION_MIN_UP = 10; // display only: smaller bursts (keep-alives, ACKs) are skipped in the decision card
+
+// ---------- theme
+(function () {
+  let t = null;
+  try { t = localStorage.getItem("eg-theme"); } catch (e) {}
+  if (t) document.documentElement.dataset.theme = t;
+  $("theme").onclick = () => {
+    const dark = getComputedStyle(document.documentElement).colorScheme.includes("dark");
+    const next = dark ? "light" : "dark";
+    document.documentElement.dataset.theme = next;
+    try { localStorage.setItem("eg-theme", next); } catch (e) {}
+    drawAll();
+  };
+})();
+const css = (v) => getComputedStyle(document.documentElement).getPropertyValue(v).trim();
+
+// ---------- formatting
+const pad = (n, w = 2) => String(n).padStart(w, "0");
+function hms(t, tenths) {
+  if (t == null) return "--:--:--";
+  const d = new Date(t * 1000);
+  return `${pad(d.getHours())}:${pad(d.getMinutes())}:${pad(d.getSeconds())}` + (tenths ? `.${Math.floor(d.getMilliseconds() / 100)}` : "");
+}
+const fmtInt = (x) => x == null ? "–" : Math.round(x).toLocaleString("ko-KR");
+const fmtShare = (x) => x == null ? "–" : x.toFixed(2);
+function median(a) { if (!a.length) return null; const b = [...a].sort((x, y) => x - y); const m = b.length >> 1; return b.length % 2 ? b[m] : (b[m - 1] + b[m]) / 2; }
+
+// ---------- canvas helpers
+function setupCanvas(cv) {
+  const r = cv.parentElement.getBoundingClientRect();
+  const dpr = window.devicePixelRatio || 1;
+  const w = Math.max(10, r.width), h = Math.max(10, r.height);
+  if (cv.width !== Math.round(w * dpr) || cv.height !== Math.round(h * dpr)) {
+    cv.width = Math.round(w * dpr); cv.height = Math.round(h * dpr);
+    cv.style.height = h + "px";
+  }
+  const g = cv.getContext("2d");
+  g.setTransform(dpr, 0, 0, dpr, 0, 0);
+  g.clearRect(0, 0, w, h);
+  return [g, w, h];
+}
+function niceMax(v) {
+  if (v <= 10) return 10;
+  const p = Math.pow(10, Math.floor(Math.log10(v)));
+  for (const m of [1, 2, 2.5, 5, 10]) if (m * p >= v) return m * p;
+  return 10 * p;
+}
+function roundRect(g, x, y, w, h, r) {
+  r = Math.max(0, Math.min(r, Math.abs(w) / 2, Math.abs(h) / 2));
+  g.beginPath(); g.moveTo(x + r, y); g.arcTo(x + w, y, x + w, y + h, r); g.arcTo(x + w, y + h, x, y + h, r);
+  g.arcTo(x, y + h, x, y, r); g.arcTo(x, y, x + w, y, r); g.closePath();
+}
+const FONT = '12px system-ui, -apple-system, "Segoe UI", "Apple SD Gothic Neo", "Noto Sans KR", sans-serif';
+
+// ---------- timeline (mirrored bars)
+const TL = { layout: null };
+function drawTimeline() {
+  const cv = $("tl"); const [g, W, H] = setupCanvas(cv);
+  const b = S.bins, h = S.hello;
+  const padL = 46, padR = 12, padT = 22, padB = 26;
+  const pw = W - padL - padR, ph = H - padT - padB, mid = padT + ph / 2;
+  g.font = FONT; g.textBaseline = "middle";
+  if (!b || b.i0 == null || !h) {
+    g.fillStyle = css("--muted"); g.textAlign = "center"; g.fillText("데이터를 기다리는 중", W / 2, H / 2); TL.layout = null; return;
+  }
+  const n = b.up.length, binS = h.bin_s, t0 = b.i0 * binS, t1 = t0 + n * binS;
+  const now = S.status && S.status.now != null ? S.status.now : t1;
+  const x = (t) => padL + (t - (now - h.span_s)) / h.span_s * pw;
+  let vmax = 0; for (let i = 0; i < n; i++) vmax = Math.max(vmax, b.up[i], b.down[i]);
+  const ymax = niceMax(Math.max(vmax, 10));
+  const yUp = (v) => mid - v / ymax * (ph / 2), yDn = (v) => mid + v / ymax * (ph / 2);
+  // grid + y labels
+  g.strokeStyle = css("--grid"); g.lineWidth = 1; g.fillStyle = css("--muted"); g.textAlign = "right";
+  for (const f of [0.5, 1]) {
+    for (const yy of [yUp(ymax * f), yDn(ymax * f)]) { g.beginPath(); g.moveTo(padL, Math.round(yy) + 0.5); g.lineTo(padL + pw, Math.round(yy) + 0.5); g.stroke(); }
+    g.fillText(fmtInt(ymax * f), padL - 6, yUp(ymax * f)); g.fillText(fmtInt(ymax * f), padL - 6, yDn(ymax * f));
+  }
+  g.fillText("0", padL - 6, mid);
+  // event bands
+  g.save(); g.beginPath(); g.rect(padL, padT - 16, pw, ph + 16); g.clip();
+  for (const e of S.events) {
+    if (e.t1 < now - h.span_s - 1) continue;
+    const xa = x(e.t0), xb = Math.max(x(e.t1), xa + 3);
+    g.fillStyle = css("--c1-wash"); g.fillRect(xa - 2, padT, xb - xa + 4, ph);
+    g.strokeStyle = css("--c1"); g.lineWidth = 1.5; g.strokeRect(xa - 2 + 0.75, padT + 0.75, xb - xa + 4 - 1.5, ph - 1.5);
+    g.fillStyle = css("--ink"); g.textAlign = "center"; g.font = "600 " + FONT;
+    g.fillText("업로드", (xa + xb) / 2, padT - 8); g.font = FONT;
+  }
+  for (const o of S.open) {
+    const xa = x(o.t0), xb = Math.max(x(o.t1), xa + 3);
+    g.setLineDash([4, 3]); g.strokeStyle = css("--ink2"); g.lineWidth = 1.5;
+    g.strokeRect(xa - 2, padT + 0.75, xb - xa + 4, ph - 1.5); g.setLineDash([]);
+  }
+  g.restore();
+  // bars
+  const bw = pw / (h.span_s / binS), gap = bw >= 3 ? 1 : 0;
+  for (let i = 0; i < n; i++) {
+    const tb = t0 + i * binS, xa = x(tb);
+    if (xa < padL - 0.5 || xa + bw > padL + pw + 0.5) continue;
+    if (b.up[i] > 0) { g.fillStyle = css("--c1"); const y = yUp(b.up[i]); roundRect(g, xa, y, bw - gap, mid - y, Math.min(2, bw / 2)); g.fill(); }
+    if (b.down[i] > 0) { g.fillStyle = css("--c2"); const y = yDn(b.down[i]); roundRect(g, xa, mid, bw - gap, y - mid, Math.min(2, bw / 2)); g.fill(); }
+  }
+  // baseline + x axis
+  g.strokeStyle = css("--axis"); g.lineWidth = 1; g.beginPath(); g.moveTo(padL, Math.round(mid) + 0.5); g.lineTo(padL + pw, Math.round(mid) + 0.5); g.stroke();
+  g.fillStyle = css("--muted"); g.textAlign = "center";
+  for (let s = 0; s <= h.span_s; s += (pw < 520 ? 10 : 5)) {
+    const xx = x(now - s); g.fillText(s === 0 ? "지금" : `−${s}초`, Math.min(Math.max(xx, padL + 14), padL + pw - 14), H - 10);
+  }
+  g.textAlign = "left"; g.fillStyle = css("--ink2");
+  g.fillText("↑ 올림", padL + 6, mid - 10); g.fillText("↓ 내려받음", padL + 6, mid + 11);
+  TL.layout = { padL, pw, t0, binS, n, x0: now - h.span_s, span: h.span_s, padT, ph };
+}
+$("tl").addEventListener("mousemove", (ev) => {
+  const L = TL.layout, tip = $("tl-tip");
+  if (!L || !S.bins) { tip.style.display = "none"; return; }
+  const r = ev.currentTarget.getBoundingClientRect(), mx = ev.clientX - r.left;
+  const t = L.x0 + (mx - L.padL) / L.pw * L.span, i = Math.floor((t - L.t0) / L.binS);
+  if (mx < L.padL || i < 0 || i >= L.n) { tip.style.display = "none"; return; }
+  const tb = L.t0 + i * L.binS;
+  const ev2 = S.events.find((e) => e.t1 >= tb - 0.05 && e.t0 <= tb + L.binS + 0.05);
+  tip.innerHTML = `<b>${hms(tb, true)}</b><br>올림 ${S.bins.up[i]} · 내려받음 ${S.bins.down[i]} · BlockAck ${S.bins.ba[i]}` +
+    (ev2 ? `<br>업로드 판정 (↑${fmtInt(ev2.up)}, 비율 ${fmtShare(ev2.share)})` : "");
+  tip.style.display = "block";
+  const tw = tip.offsetWidth; tip.style.left = Math.min(Math.max(mx + 12, 0), r.width - tw - 4) + "px"; tip.style.top = "8px";
+});
+$("tl").addEventListener("mouseleave", () => { $("tl-tip").style.display = "none"; });
+
+// ---------- scatter (n_up log x, up_share y)
+const SC = { pts: [] };
+function drawScatter() {
+  const cv = $("sc"); const [g, W, H] = setupCanvas(cv);
+  const th = S.hello && S.hello.thresholds;
+  const padL = 58, padR = 26, padT = 12, padB = 34, pw = W - padL - padR, ph = H - padT - padB;
+  g.font = FONT; g.textBaseline = "middle";
+  if (!th) { g.fillStyle = css("--muted"); g.textAlign = "center"; g.fillText("count_rule 판정 기준이 없는 탐지기입니다", W / 2, H / 2); SC.pts = []; return; }
+  const lx0 = 0, lx1 = 4;
+  const x = (n) => padL + (Math.log10(Math.max(1, n)) - lx0) / (lx1 - lx0) * pw, y = (s) => padT + (1 - s) * ph;
+  // decision region
+  g.fillStyle = css("--c1-tint"); g.fillRect(x(th.min_up_mpdus), y(1), padL + pw - x(th.min_up_mpdus), y(th.min_up_share) - y(1));
+  // grid
+  g.strokeStyle = css("--grid"); g.lineWidth = 1; g.fillStyle = css("--muted");
+  g.textAlign = "center";
+  for (const v of [1, 10, 100, 1000, 10000]) { const xx = Math.round(x(v)) + 0.5; g.beginPath(); g.moveTo(xx, padT); g.lineTo(xx, padT + ph); g.stroke(); g.fillText(fmtInt(v), xx, padT + ph + 12); }
+  g.textAlign = "right";
+  for (const v of [0, 0.25, 0.5, 0.75, 1]) { const yy = Math.round(y(v)) + 0.5; g.beginPath(); g.moveTo(padL, yy); g.lineTo(padL + pw, yy); g.stroke(); g.fillText(v.toFixed(2), padL - 6, yy); }
+  g.textAlign = "center"; g.fillStyle = css("--ink2"); g.fillText("올린 MPDU 수 (로그)", padL + pw / 2, H - 6);
+  g.save(); g.translate(10, padT + ph / 2); g.rotate(-Math.PI / 2); g.fillText("올린 쪽 비율", 0, 0); g.restore();
+  // thresholds
+  g.strokeStyle = css("--ink2"); g.setLineDash([4, 3]); g.lineWidth = 1.2;
+  g.beginPath(); g.moveTo(x(th.min_up_mpdus), padT); g.lineTo(x(th.min_up_mpdus), padT + ph); g.stroke();
+  g.beginPath(); g.moveTo(padL, y(th.min_up_share)); g.lineTo(padL + pw, y(th.min_up_share)); g.stroke(); g.setLineDash([]);
+  g.fillStyle = css("--ink"); g.textAlign = "left";
+  g.fillText(`${th.min_up_mpdus} MPDU`, x(th.min_up_mpdus) + 4, padT + 8);
+  g.textAlign = "right"; g.fillText(`비율 ${th.min_up_share.toFixed(2)}`, padL + pw - 4, y(th.min_up_share) - 8);
+  // points: misses first, hits on top, newest ringed
+  const surf = css("--surface"), pts = [];
+  const draw = (b, col, r) => { const px = x(b.up), py = y(b.share); g.beginPath(); g.arc(px, py, r, 0, 7); g.fillStyle = col; g.fill(); g.lineWidth = 1.5; g.strokeStyle = surf; g.stroke(); pts.push([px, py, b]); };
+  for (const b of S.bursts) if (!b.event) draw(b, css("--point"), 4);
+  for (const b of S.bursts) if (b.event) draw(b, css("--c1"), 5);
+  const last = S.bursts[S.bursts.length - 1];
+  if (last) { g.beginPath(); g.arc(x(last.up), y(last.share), 9, 0, 7); g.strokeStyle = css("--ink"); g.lineWidth = 1.5; g.stroke(); }
+  for (const o of S.open) { g.beginPath(); g.arc(x(o.up), y(o.share), 7, 0, 7); g.setLineDash([3, 2]); g.strokeStyle = css("--ink2"); g.stroke(); g.setLineDash([]); }
+  SC.pts = pts;
+}
+$("sc").addEventListener("mousemove", (ev) => {
+  const r = ev.currentTarget.getBoundingClientRect(), mx = ev.clientX - r.left, my = ev.clientY - r.top, tip = $("sc-tip");
+  let best = null, bd = 100;
+  for (const [px, py, b] of SC.pts) { const d = (px - mx) ** 2 + (py - my) ** 2; if (d < bd) { bd = d; best = [px, py, b]; } }
+  if (!best) { tip.style.display = "none"; return; }
+  const b = best[2];
+  tip.innerHTML = `<b>${hms(b.t0, true)}</b> · ${b.event ? "업로드 판정" : "업로드 아님"}<br>↑ ${fmtInt(b.up)} · ↓ ${fmtInt(b.down)} · 비율 ${fmtShare(b.share)}<br>길이 ${Math.round((b.t1 - b.t0) * 1000)} ms`;
+  tip.style.display = "block";
+  const tw = tip.offsetWidth; tip.style.left = Math.min(best[0] + 12, r.width - tw - 4) + "px"; tip.style.top = Math.max(best[1] - 50, 0) + "px";
+});
+$("sc").addEventListener("mouseleave", () => { $("sc-tip").style.display = "none"; });
+
+// ---------- decision card
+function setMeter(id, val, thr, frac, pass, label) {
+  $(`m-${id}-v`).textContent = label;
+  $(`m-${id}-fill`).style.width = (val == null ? 0 : Math.max(0, Math.min(1, frac(val))) * 100) + "%";
+  $(`m-${id}-fill`).classList.toggle("pass", !!pass);
+  const tp = frac(thr) * 100; $(`m-${id}-tick`).style.left = `calc(${tp}% - 1px)`; $(`m-${id}-lab`).style.left = tp + "%";
+}
+function drawDecision() {
+  const th = S.hello && S.hello.thresholds;
+  if (!th) return;
+  const fx = (n) => Math.log10(Math.max(1, n)) / 4, fs = (s) => s;
+  $("m-up-lab").textContent = `기준 ${th.min_up_mpdus}`; $("m-sh-lab").textContent = `기준 ${th.min_up_share.toFixed(2)}`;
+  // an open burst first; else a detection stays on screen VERDICT_HOLD_S before a later (smaller) burst replaces it
+  const o = S.open.length ? S.open[S.open.length - 1] : null;
+  const le = S.events[S.events.length - 1], now = S.status ? S.status.now : null;
+  const lastEvB = le ? S.bursts.slice().reverse().find((x) => x.event && x.t0 === le.t0) : null;
+  const lastBig = S.bursts.slice().reverse().find((x) => x.up >= DECISION_MIN_UP);
+  const b = o || (lastEvB && now != null && now - lastEvB.t1 < VERDICT_HOLD_S ? lastEvB : lastBig);
+  const vd = $("verdict");
+  if (!b) { setMeter("up", null, th.min_up_mpdus, fx, false, "–"); setMeter("sh", null, th.min_up_share, fs, false, "–"); return; }
+  const upOk = b.up >= th.min_up_mpdus, shOk = b.share >= th.min_up_share;
+  setMeter("up", b.up, th.min_up_mpdus, fx, upOk, fmtInt(b.up));
+  setMeter("sh", b.share, th.min_up_share, fs, shOk, fmtShare(b.share));
+  vd.className = "verdict" + (o ? " open" : (b.event ? " hit" : ""));
+  vd.querySelector(".ico").textContent = o ? "…" : (b.event ? "!" : "–");
+  $("verdict-text").textContent = o ? "판정 대기 (묶음이 이어지는 중)" : (b.event ? "업로드" : "업로드 아님");
+  const dur = Math.round((b.t1 - b.t0) * 1000);
+  $("d-when").textContent = `${hms(b.t0, true)} · ${dur} ms` + (S.status && S.status.devices > 1 ? ` · ${b.dev}` : "");
+  $("d-foot").textContent = o ? `${Math.round(th.burst_gap_s * 1000)} ms 동안 올림이 없으면 묶음을 닫고 판정합니다.`
+    : (b.event ? "두 기준을 모두 넘었습니다." : (!upOk ? "올린 양이 기준보다 적습니다." : "내려받은 양이 많아 업로드로 보지 않습니다."));
+}
+
+// ---------- KPIs, log, status
+function drawStatus() {
+  const st = S.status, h = S.hello;
+  if (!st || !h) return;
+  $("clock").textContent = hms(st.now);
+  const r = st.rate_per_s || {};
+  $("k-frames").textContent = fmtInt((r.up || 0) + (r.down || 0) + (r.ba || 0) + (r.other || 0));
+  $("k-frames-foot").textContent = `BlockAck ${fmtInt(r.ba)}/s` + (h.ba_recon ? " · 데이터는 BlockAck로 복원" : "");
+  $("k-up").textContent = fmtInt(r.up); $("k-down").textContent = fmtInt(r.down);
+  $("k-mpdu-foot").textContent = `누적 ↑ ${fmtInt(st.totals.up)} · ↓ ${fmtInt(st.totals.down)}`;
+  $("k-events").textContent = fmtInt(S.events.length);
+  const le = S.events[S.events.length - 1];
+  $("k-events-foot").textContent = le ? `마지막 ${hms(le.t0)} · ${Math.max(0, Math.round(st.now - le.t1))}초 전` : "아직 없음";
+  const live = h.mode === "live";
+  const lat = live ? median(S.events.slice(-50).map((e) => (e.t_detect - e.t1) * 1000)) : null;
+  $("k-lat").textContent = lat == null ? "–" : fmtInt(lat);
+  $("k-lat-foot").textContent = live ? "최근 50건 중앙값 · 보드 시계 기준" : "라이브에서만 잽니다";
+  const pill = $("conn");
+  pill.className = "pill " + (!S.connected ? "off" : st.final ? "warn" : "live");
+  $("conn-text").textContent = !S.connected ? "연결 끊김 · 다시 연결 중" : st.final ? "재생 끝" : (live ? "라이브" : "재생");
+  if (st.last_pkt_age_s != null) $("k-frames-foot").textContent += ` · 마지막 프레임 ${st.last_pkt_age_s < 1 ? "방금" : Math.round(st.last_pkt_age_s) + "초 전"}`;
+  // a quiet device sends nothing for long stretches: warn only when nothing at all has arrived (wrong channel/MAC)
+  const nt = $("notice");
+  if (S.connected && live && st.last_pkt_age_s == null && st.uptime_s > NO_FRAME_WARN_S) {
+    nt.innerHTML = `<b>${Math.round(st.uptime_s)}초 동안 우리 기기 프레임을 하나도 받지 못했습니다.</b> 기기가 AP에 연결돼 트래픽을 보내는지, 동글 채널(${h.channel})이 AP 채널과 같은지, 설정의 기기 MAC이 맞는지 확인하세요.`;
+    nt.classList.add("show");
+  } else if (st.capture_error) {
+    nt.innerHTML = `<b>캡처 오류:</b> ${st.capture_error}`; nt.classList.add("show");
+  } else if (st.late_frames > 0) {
+    nt.innerHTML = `<b>늦게 도착한 프레임 ${fmtInt(st.late_frames)}개.</b> 이미 판정이 끝난 시각의 프레임이라 라이브 결과가 녹화 재생과 다를 수 있습니다. <code>capture.delivery_delay_s</code>를 늘리세요.`;
+    nt.classList.add("show");
+  } else nt.classList.remove("show");
+}
+function drawLog() {
+  const tb = $("log"), multi = S.status && S.status.devices > 1;
+  $("th-dev").style.display = multi ? "" : "none";
+  const rows = S.events.slice(-50).reverse();
+  $("log-empty").style.display = rows.length ? "none" : "block";
+  tb.innerHTML = rows.map((e) => `<tr data-id="${e.id}"><td>${hms(e.t0, true)}</td>${multi ? `<td>${e.dev}</td>` : ""}` +
+    `<td>${Math.round((e.t1 - e.t0) * 1000)} ms</td><td>${fmtInt(e.up)}</td><td>${fmtInt(e.down)}</td><td>${fmtShare(e.share)}</td>` +
+    `<td>${S.hello && S.hello.mode === "live" ? Math.round((e.t_detect - e.t1) * 1000) + " ms" : "–"}</td></tr>`).join("");
+  const top = tb.querySelector("tr");
+  if (top && +top.dataset.id === S.lastEventId && Date.now() - S.lastEventAt < 2500) top.classList.add("new");
+  const al = $("alerts");
+  al.style.display = S.hello && S.hello.vision ? "block" : "none";
+  $("alert-list").innerHTML = S.alerts.length ? S.alerts.slice(-20).reverse().map((a) =>
+    `<div class="alert-item"><span class="ico">!</span><span><b>좌석 ${a.seat}</b> · ${behaviorName(a.behavior)} + 업로드 (${hms(a.net_t0)})</span></div>`).join("")
+    : `<div class="empty">아직 없음</div>`;
+}
+function drawAll() { drawStatus(); drawTimeline(); drawScatter(); drawDecision(); drawLog(); }
+
+// ---------- stream
+const BEHAVIOR_KO = { head_down_hold: "고개 숙임 유지", glasses_touch: "안경 만지기" };
+const behaviorName = (b) => BEHAVIOR_KO[b] || b;
+let bannerTimer = null;
+function showBanner(title, meta) {
+  $("banner-title").textContent = title; $("banner-meta").textContent = meta;
+  const bn = $("banner"); bn.classList.remove("show"); void bn.offsetWidth; bn.classList.add("show");
+  clearTimeout(bannerTimer); bannerTimer = setTimeout(() => bn.classList.remove("show"), 4000);
+}
+function onHello(h) {
+  S.hello = h; S.bursts = []; S.events = []; S.alerts = []; S.open = []; S.lastEventId = -1; S.gotUpdate = false;
+  $("sub").textContent = (h.mode === "live" ? "보드 동글로 받은 실제 패킷" : `녹화 재생: ${h.source}`) +
+    (h.ba_recon ? " · BlockAck로 데이터 수 복원" : "") + ` · 탐지기 ${h.detector}`;
+  $("f-mode").textContent = h.mode === "live" ? "모드: 라이브" : `모드: 재생 (${h.source})`;
+  $("f-det").textContent = h.thresholds ? `판정: 올린 MPDU ≥ ${h.thresholds.min_up_mpdus} 이고 비율 ≥ ${h.thresholds.min_up_share.toFixed(3)} (묶음 간격 ${Math.round(h.thresholds.burst_gap_s * 1000)} ms)` : `탐지기 ${h.detector}`;
+  $("f-chan").textContent = typeof h.channel === "number" ? `채널 ${h.channel}` : "";
+  $("tl-hint").textContent = `${h.bin_s}초마다 MPDU 수 · 위: 올림, 아래: 내려받음`;
+  const vc = $("video-card");
+  if (h.vision) { vc.classList.add("on"); if (!$("video").src) $("video").src = "/video.mjpg"; } else vc.classList.remove("on");
+}
+function onUpdate(m) {
+  S.status = m.status; S.bins = m.bins; S.open = m.open || [];
+  if (m.bursts.length) { S.bursts.push(...m.bursts); if (S.bursts.length > BURST_KEEP) S.bursts.splice(0, S.bursts.length - BURST_KEEP); }
+  if (m.alerts.length) S.alerts.push(...m.alerts);
+  if (m.events.length) {
+    S.events.push(...m.events);
+    const e = m.events[m.events.length - 1];
+    const fresh = S.gotUpdate && (m.status.now - e.t1) < 10;
+    if (fresh) {
+      S.lastEventId = e.id; S.lastEventAt = Date.now();
+      showBanner("업로드 감지", `${hms(e.t0, true)} · 올린 MPDU ${fmtInt(e.up)} · 비율 ${fmtShare(e.share)}` + (m.status.devices > 1 ? ` · ${e.dev}` : ""));
+    }
+  }
+  if (m.alerts.length && S.gotUpdate) {               // a fused alert outranks the upload banner
+    const a = m.alerts[m.alerts.length - 1];
+    showBanner(`경고 · 좌석 ${a.seat}`, `${behaviorName(a.behavior)} + 업로드 (${hms(a.net_t0, true)})`);
+  }
+  S.gotUpdate = true;
+  drawAll();
+}
+function connect() {
+  const es = new EventSource("/events");
+  es.onopen = () => { S.connected = true; };
+  es.onmessage = (ev) => { const m = JSON.parse(ev.data); S.connected = true; if (m.type === "hello") onHello(m); else onUpdate(m); };
+  es.onerror = () => { S.connected = false; drawStatus(); };
+}
+window.addEventListener("resize", drawAll);
+drawAll();
+connect();
+</script>
+</body>
+</html>

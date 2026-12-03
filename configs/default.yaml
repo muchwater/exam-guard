@@ -10,6 +10,12 @@ capture:
   channel: TBD        # source: 2.4 GHz channel configured on the team-owned AP used in the experiment
   allowed_macs: TBD   # list of team-owned device MACs; source: each device's settings / `ip link`
   snaplen: 262144     # source: tcpdump(1) man page -- default snapshot length 262144 bytes
+  ba_recon: false     # true when the sniffer cannot decode the team devices' data frames (board RTL8192EU: LDPC,
+                      #   docs/monitor_mode_test.md): the live sniffer and replay rebuild their MPDUs from BlockAcks
+                      #   (capture/ba_recon.py). A stream that is already reconstructed passes through unchanged.
+  delivery_delay_s: TBD  # live only: longest time from a frame's capture timestamp to its arrival in the pipeline;
+                      #   the live demo treats time as final only this long after it. source (to measure): demo.live
+                      #   writes the observed delays to <run>/live_stats.json
 
 net_event:
   detector: rule      # rule | count_rule | window_model (same NetDetector interface). count_rule is for BlockAck-

@@ -15,7 +15,7 @@ import argparse
 import collections
 from abc import ABC, abstractmethod
 from pathlib import Path
-from typing import Optional
+from typing import Callable, Optional
 
 import numpy as np
 
@@ -109,6 +109,7 @@ class CountRuleDetector(NetDetector):
         self.burst_gap_s, self.min_up_mpdus, self.min_up_share = burst_gap_s, min_up_mpdus, min_up_share
         self.seg: dict[str, BurstSegmenter] = {}
         self.down: dict[str, collections.deque] = {}
+        self.on_burst: Optional[Callable[[dict], None]] = None   # sees every judged burst (browser view)
 
     @classmethod
     def from_config(cls, cfg: dict) -> "CountRuleDetector":
@@ -121,9 +122,23 @@ class CountRuleDetector(NetDetector):
         for b in bursts:
             n_down = sum(1 for t in self.down.get(b.device, ()) if b.t_start <= t <= b.t_end)
             share = b.n_frames / (b.n_frames + n_down)
-            if b.n_frames >= self.min_up_mpdus and share >= self.min_up_share:
+            hit = b.n_frames >= self.min_up_mpdus and share >= self.min_up_share
+            if hit:
                 out.append(NetEvent(b.t_start, b.t_end, b.device, score=share, detector=self.name,
                                     features={"n_up": b.n_frames, "n_down": n_down, "up_share": share}))
+            if self.on_burst is not None:
+                self.on_burst({"device": b.device, "t_start": b.t_start, "t_end": b.t_end, "n_up": b.n_frames,
+                               "n_down": n_down, "up_share": share, "event": hit})
+        return out
+
+    def open_bursts(self) -> list[dict]:
+        """Uplink bursts not closed yet, with their counts so far (browser view)."""
+        out = []
+        for dev, s in self.seg.items():
+            if s.cur is not None:
+                n_down = sum(1 for t in self.down.get(dev, ()) if t >= s.cur.t_start)
+                out.append({"device": dev, "t_start": s.cur.t_start, "t_end": s.cur.t_end, "n_up": s.cur.n_frames,
+                            "n_down": n_down, "up_share": s.cur.n_frames / (s.cur.n_frames + n_down)})
         return out
 
     def _prune(self, dev: str, now: float) -> None:

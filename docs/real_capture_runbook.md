@@ -8,7 +8,7 @@
 >   - 동글 인터페이스, 채널, 팀 MAC은 `configs/site_rubik.yaml`(git 제외)에서 읽는다.
 > - 색인: `python -m tools.real_session index --session data/raw/real/<이름> --device <MAC> --offset 0 --ba-recon --preset dongle_board --split calib|eval --out data/raw/real/index_dongle.jsonl`
 > - 보정과 평가는 4번과 같다. 보정하면 detector가 `count_rule`로 지정된다(BlockAck 복원 세션일 때).
-> - 데모: README의 "보드 동글 실측 패킷으로 오프라인 데모"
+> - 데모: README의 "보드 동글 실측 패킷으로 오프라인 데모", 라이브는 `docs/live_demo.md` (`tools/live_session.sh`)
 
 목적: 실제 패킷으로 network detector를 다시 보정하고 평가한다. 합성 보정값은 실측에서 VGA를 놓쳤고, window model은 오탐을 냈다(`docs/real_capture_spark3.md`).
 

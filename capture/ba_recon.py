@@ -36,11 +36,13 @@ import heapq
 import struct
 from collections import Counter
 from dataclasses import dataclass, field
-from typing import Iterable, Optional
+from typing import BinaryIO, Iterable, Iterator, Optional
 
-from capture.dot11 import LINKTYPE_IEEE802_11_RADIOTAP, build_dot11_header, build_radiotap, mac_str, parse_radiotap
-from capture.macfilter import normalize_mac
+from capture.dot11 import (LINKTYPE_IEEE802_11_RADIOTAP, build_dot11_header, build_radiotap, mac_str, parse_frame,
+                           parse_radiotap)
+from capture.macfilter import MacAllowlist, normalize_mac
 from capture.pcap_io import iter_raw, write_pcap
+from common.events import PacketRecord
 
 SN_MOD = 4096            # IEEE 802.11-2016 9.2.4.4.2: 12-bit sequence number
 HALF = SN_MOD // 2       # comparison range of sequence numbers (IEEE 802.11-2016 10.3.2.11.1: modulo 4096, half space)
@@ -205,6 +207,23 @@ def reconstruct(frames: Iterable[tuple[float, bytes]], devices: Iterable[str]
         out += sr.push(ts, data)
     out += sr.flush()
     return out, sr.counts
+
+
+def iter_packets_recon(f: BinaryIO, allow: MacAllowlist) -> Iterator[PacketRecord]:
+    """capture.pcap_io.iter_packets with the allowlisted devices' MPDUs rebuilt from BlockAcks (replay.run)."""
+    sr = StreamReconstructor(sorted(allow.macs))
+
+    def emit(frames: list[tuple[float, bytes]]) -> Iterator[PacketRecord]:
+        for ts, data in frames:
+            p = parse_frame(ts, data, len(data), LINKTYPE_IEEE802_11_RADIOTAP)
+            if p is not None and allow.match(p):
+                yield p
+
+    for ts, data, _orig, lt in iter_raw(f):
+        if lt != LINKTYPE_IEEE802_11_RADIOTAP:
+            raise ValueError(f"BlockAck reconstruction needs a radiotap capture (linktype 127), got {lt}")
+        yield from emit(sr.push(ts, data))
+    yield from emit(sr.flush())
 
 
 def main() -> None:

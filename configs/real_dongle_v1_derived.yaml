@@ -1,6 +1,8 @@
 # DERIVED FROM REAL CAPTURES (tools/real_session).
 # source: net_event.calibrate on data/raw/real/index_dongle.jsonl split=calib -> data/measured/calib_real_dongle_v1.json
 # rules: see net_event/calibrate.py docstring
+capture:
+  ba_recon: true
 net_event:
   detector: count_rule
   rule:

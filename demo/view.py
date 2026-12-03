@@ -79,7 +79,8 @@ class DemoView:
                     cv2.rectangle(img, (max(40, x(e.t_start)), yy), (x(e.t_end) + 1, yy + rh - 2), (80, 80, 255), -1)
         return img
 
-    def on_frame(self, now: float, img: np.ndarray, pipe) -> None:
+    def overlay(self, now: float, img: np.ndarray, pipe) -> np.ndarray:
+        """The video frame with seats, skeletons and active behaviors drawn on it (also the browser view's video)."""
         from vision.pose import draw
         frame = img.copy()
         hot = {a.seat for a in self.alerts if now - a.ts <= self.hold}
@@ -90,6 +91,11 @@ class DemoView:
             for seat, label in pipe.vision.action.seg.active().items():
                 cv2.putText(frame, f"{seat}: {label}", (10, 24 + 20 * list(pipe.vision.action.seg.runs).index(seat)),
                             cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 165, 255), 2)
+        return frame
+
+    def on_frame(self, now: float, img: np.ndarray, pipe) -> None:
+        frame = self.overlay(now, img, pipe)
+        hot = {a.seat for a in self.alerts if now - a.ts <= self.hold}
         h, w = frame.shape[:2]
         panel = np.full((h, LOG_W, 3), 20, np.uint8)
         cv2.putText(panel, "ALERTS", (10, 24), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (0, 0, 255) if hot else (200, 200, 200), 2)

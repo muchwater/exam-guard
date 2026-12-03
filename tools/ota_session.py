@@ -13,6 +13,8 @@ so the only frames on the air are this team device's. Every activity is logged o
                      the sniffer's frames to get the clock offset)
 Plans (values from configs/default.yaml unless noted):
   smoke  2 markers blocks, 1 VGA upload, 1 p50 page load (setup check, ~30 s)
+  demo   for the live view (demo.live --web): uploads (largest, smallest, then a middle resolution) alternate with
+         page loads (p50, p90, p25), GAP_MIN apart, ~2 min: every upload should light up, no page load should
   calib  every synth.netsim.image.resolutions x REPS uploads in random order, gaps U[GAP_MIN, GAP_MAX];
          after every len(resolutions) uploads one background block: page loads (each synth.netsim
          page_weight_bytes percentile once, back to back), sparse large pings, small periodic pings, idle;
@@ -119,7 +121,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--server")
     ap.add_argument("--wlan", default="wlan0")
-    ap.add_argument("--plan", choices=["smoke", "calib"])
+    ap.add_argument("--plan", choices=["smoke", "demo", "calib"])
     ap.add_argument("--seed", type=int, default=0)
     ap.add_argument("--out")
     ap.add_argument("--config", action="append", default=[])
@@ -145,6 +147,16 @@ def main() -> None:
         s.idle(3.0)
         s.page_load(page_sizes(cfg)[2])
         s.idle(2.0)
+    elif a.plan == "demo":
+        pages = page_sizes(cfg)
+        s.idle(5.0)
+        for res, page in zip([resolutions[-1], resolutions[0], resolutions[len(resolutions) // 2]],
+                             [pages[2], pages[4], pages[1]]):
+            s.upload(jpeg_encode(ref, res, q), res, seq)
+            seq += 1
+            time.sleep(GAP_MIN)
+            s.page_load(page)
+            time.sleep(GAP_MIN)
     else:
         s.idle(IDLE_S)
         order = [r for r in resolutions for _ in range(REPS)]
@@ -163,7 +175,7 @@ def main() -> None:
                 s.idle(IDLE_S)
     s.markers()
     s.close()
-    print(f"done: {seq if a.plan == 'calib' else 1} uploads -> {out}")
+    print(f"done: {seq if a.plan != 'smoke' else 1} uploads -> {out}")
 
 
 if __name__ == "__main__":

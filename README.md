@@ -22,7 +22,7 @@ KAIST On-device AI 텀 프로젝트(Rubik Pi 3, QCS6490).
   - 그 전 세션(`dongle_calib1/2`, 합성 데이터)은 VGA–UXGA였다.
 - 범위 밖:
   - 같은 기기가 웹 페이지를 열거나 다운로드하는 중에 올리는 업로드. 보드 동글로는 0/8이었다(`docs/monitor_mode_test.md`).
-  - LTE·Bluetooth로 보내는 경우(아래 "한계").
+  - LTE·Bluetooth로 보내는 경우(아래 "한계"). 배포 단계의 확장 방향은 `docs/deployment_extensions.md`에 정리했다.
 - 코드 반영:
   - 범위 밖 업로드의 정답 레이블에는 `"concurrent"`가 붙는다(`net_event/labels.py`).
   - 평가(`net_event.evaluate`)는 이 업로드를 recall에서 빼고 `out_of_scope`로 따로 보고한다. 이 업로드 위의 event는 오탐으로 세지 않는다.
@@ -179,5 +179,8 @@ python -m replay.run --pcap data/runs/demo_dongle/net.pcap --video data/runs/dem
 ## 한계
 - 같은 기기가 브라우징·다운로드를 하면서 올리는 업로드는 범위 밖이다. 보드 동글로는 MPDU 크기를 알 수 없어 페이지 다운로드와 구분되지 않는다.
 - Wi-Fi로 전송하는 경우만 탐지한다. LTE나 Bluetooth로 휴대폰에 넘긴 뒤 휴대폰이 셀룰러로 업로드하면 sniffer로는 보이지 않는다.
+  - 동글은 2.4 GHz의 한 채널만 듣는다. 5/6 GHz와 다른 채널은 동글을 늘려야 한다.
+  - 셀룰러는 수신기를 SDR로 바꿔야 하지만, 판정 이후는 그대로 쓸 수 있다. LTE/5G의 배정 정보(DCI)가 암호화되지 않기 때문이다.
+  - 둘 다 확인하지 않았다(`docs/deployment_extensions.md`).
 - sniffer 하나로는 위치를 알 수 없다. "누가"는 vision이 맡는다.
 - 이상 행동 후보(고개 숙임 유지 등)는 정상 필기 자세와 겹친다. 그래서 단독으로 alert를 내지 않고 network event와 겹칠 때만 낸다.

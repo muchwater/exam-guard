@@ -60,12 +60,42 @@ bash tools/live_session.sh live_calib calib 3 <보드 유선 인터페이스>   
 | 방법 | 보드 쪽 | 클라이언트 쪽 |
 |---|---|---|
 | SSH 터널 (기본) | `--web 8765` (127.0.0.1에만 열림) | `ssh -N -L 8765:127.0.0.1:8765 rubik` 후 http://localhost:8765 |
-| tailnet | `--web <보드 tailscale 주소>:8765` | 같은 tailnet 기기에서 http://<보드 tailscale 주소>:8765 |
+| tailnet | 스크립트 마지막 인자 `"$(tailscale ip -4):8765"` (tailnet에만 열림) | 같은 tailnet 기기에서 http://<보드 tailnet 이름>:8765 (아래 4) |
 | 같은 LAN | `--web 0.0.0.0:8765` | http://<보드 주소>:8765. LAN의 누구나 볼 수 있다 |
 
 - 현장 네트워크가 안 될 때는 녹화본으로 같은 화면을 띄운다:
   `python -m replay.run --pcap data/runs/<이름>/capture.pcap --out /tmp/r --config ... --speed 1 --web 8765`
 - 페이지는 읽기 전용이다. 입력을 받거나 보드를 조작하는 기능은 없다.
+
+### 4. 개인 Mac에서 보기 (tailnet, 2026-12-04 확인)
+보드는 팀원 개인 tailnet에 있다. 같은 tailnet에 로그인한 Mac은 SSH 터널 없이 브라우저로 바로 연다.
+1. Mac에서 Tailscale을 켜고 보드에 접속한다: `ssh ubuntu@<보드 tailnet 이름>`. 보드 `~/.ssh/authorized_keys`에 그 Mac의 공개키가 있어야 한다.
+2. 보드에서 감지를 켜 둔다. 끝날 때까지(또는 `max_s`초) 계속 돈다.
+   ```bash
+   cd ~/exam-guard
+   bash tools/remote_session.sh mac auto configs/site_rubik.yaml "$(tailscale ip -4):8765" 3600
+   ```
+   - `auto`는 보드의 유선 포트(기본 경로)를 고른다. 기본 경로가 wlan0이면 스크립트가 멈춘다(아래).
+3. Mac 브라우저에서 `http://<보드 tailnet 이름>:8765`를 연다.
+4. 업로드를 일으킨다. 보드에서 두 번째 SSH 창을 열어 실행한다. 업로드 3회와 페이지 로드 3회를 약 2분 동안 보낸다. 여러 번 돌려도 된다.
+   ```bash
+   cd ~/exam-guard
+   .venv/bin/python -m tools.ota_session --server "$(cat data/runs/mac/server_addr)" --plan demo --out data/runs/mac/session
+   ```
+   - spark3처럼 다른 팀 기기에서 올리려면 2-1을 따른다.
+5. 끝내려면 `touch data/runs/mac/STOP`을 실행한다. 동글은 managed로, 업로드 서버 netns는 정리된다.
+- 한 번에 끝나는 2분짜리 시연은 `bash tools/live_session.sh mac demo 0 auto "$(tailscale ip -4):8765"`로도 돌린다. 시작 뒤 약 15초 안에 페이지를 열어야 첫 업로드를 본다.
+- **화면 트래픽은 wlan0을 타면 안 된다.** 화면 트래픽(SSE)은 보드가 내보내는 데이터다. 그래서 wlan0으로 나가면 동글이 보드의 올림으로 센다.
+  - 두 스크립트는 기본 경로가 wlan0이면 시작하지 않는다. tailscale과 SSH는 기본 경로(유선, metric 100)를 쓴다.
+  - 확인 결과, 페이지를 열어 둔 동안 업로드가 없으면 우리 기기 프레임은 0/s였다.
+- 확인한 결과 (보드 wlan0 업로드, 2026-12-04):
+
+| 실행 | 방식 | 업로드 | 감지 | 오탐 | 감지 지연 | 늦은 프레임 |
+|---|---|---|---|---|---|---|
+| `mac_view1` | `live_session.sh` `demo` | 3 | **3** | **0** (페이지 로드 3) | 166–178 ms | 0 |
+| `mac_watch1` | `remote_session.sh` + `demo` 계획 | 3 | **3** | **0** (페이지 로드 3) | 161–163 ms | — |
+
+  - `mac_watch1`의 화면은 tailnet의 다른 Mac(gamza2)을 거쳐 열어 확인했다. MagicDNS 이름으로도 열렸다.
 
 ## 화면
 | 영역 | 보여 주는 것 |
@@ -153,5 +183,9 @@ bash tools/live_session.sh live_calib calib 3 <보드 유선 인터페이스>   
 - **AP 채널이 바뀐다.** inalab이 채널 2에서 10으로 옮겨 갔다. `tools/live_session.sh`는 wlan0 주파수와 설정 채널을 비교해서 다르면 멈춘다.
 - **wlan0이 붙어 있는데 트래픽이 지나가지 않을 수 있다.** 연결은 살아 있다고 나왔지만 게이트웨이 ARP에 응답이 없었다. 그동안 동글에는 우리 기기 프레임이 45초에 2개만 잡혔다.
   - `nmcli connection up inalab ifname wlan0`로 다시 연결하니 해결됐다. `tools/live_session.sh`는 시작 전에 wlan0으로 게이트웨이 ping을 보내 확인한다.
+- **동글이 monitor 모드로 바뀌지 않을 수 있다** (2026-12-04). `iw dev <동글> set type monitor`가 `Operation not permitted (-1)`로 실패했다.
+  - 동글 드라이버는 직접 빌드한 `8192eu`이고, 부팅마다 수동으로 올린다. 직전 세션이 끝나고 하루 동안 managed로 둔 뒤에 이 오류가 났다.
+  - 드라이버를 다시 올리니 해결됐다: `sudo rmmod 8192eu; sudo insmod ~/drivers/rtl8192eu-eg/8192eu.ko`.
+  - 같은 날 wlan0도 다시 게이트웨이에 응답하지 않았다. `live_session.sh`의 사전 점검이 잡았고, 다시 연결해 해결했다.
 - **동글은 2.4 GHz만 받는다.** 보드의 inalab 프로필을 `802-11-wireless.band bg`로 고정했다. AP가 같은 이름으로 5 GHz도 낸다.
 - 카메라는 아직 연결하지 않았다. 라이브는 네트워크만 돌린다(`--no-video`).

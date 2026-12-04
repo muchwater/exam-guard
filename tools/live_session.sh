@@ -1,14 +1,23 @@
 #!/usr/bin/env bash
 # Live demo with the board as the uploading team device: demo.live (dongle sniffer, BlockAck reconstruction,
 # count_rule, browser view) runs while the board's Wi-Fi runs a tools/ota_session plan; demo.live stops at the end.
-#   bash tools/live_session.sh <name> <plan: demo|calib|smoke> <seed> <eth_if> [port]   # -> data/runs/<name>/
-#   remote client: ssh -N -L <port>:127.0.0.1:<port> rubik   then http://localhost:<port>   (default port 8765)
-# <eth_if> is the board's wired port that hosts the upload server netns (`ip -br link`). Configs: configs/site_rubik.yaml
+#   bash tools/live_session.sh <name> <plan: demo|calib|smoke> <seed> <eth_if|auto> [[host:]port]   # -> data/runs/<name>/
+#   remote client: ssh -N -L 8765:127.0.0.1:8765 rubik   then http://localhost:8765   (default: 127.0.0.1:8765)
+#   tailnet client: pass "$(tailscale ip -4):8765", then http://<board tailnet name>:8765
+# <eth_if> is the board's wired port that hosts the upload server netns (`ip -br link`; auto = the wired default
+# route). The viewer's traffic must take that port, not wlan0 (checked below). Configs: configs/site_rubik.yaml
 # (not committed: dongle interface, channel, team MAC), configs/real_dongle_v1_derived.yaml, configs/rubik_live.yaml.
 # Ground truth of the plan is written to data/runs/<name>/session/ (uploads.labels.jsonl, board clock = sniffer clock).
 set -eu
 cd ~/exam-guard
-R=data/runs/$1; PLAN=$2; SEED=$3; ETH=$4; PORT=${5:-8765}
+R=data/runs/$1; PLAN=$2; SEED=$3; ETH=$4; WEB=${5:-8765}
+case $WEB in *:*) ;; *) WEB=127.0.0.1:$WEB ;; esac    # PORT alone: loopback only (ssh -L)
+if [ "$ETH" = auto ]; then ETH=$(ip -4 route show default | awk '$5 != "wlan0" {print $5; exit}'); fi
+[ -n "$ETH" ] || { echo "no wired default route: plug in the board's wired port or name it" >&2; exit 1; }
+VIA=$(ip -4 route get 1.1.1.1 | awk '{for (i = 1; i < NF; i++) if ($i == "dev") print $(i + 1)}')
+if [ "$VIA" = wlan0 ]; then        # ssh and the browser view would cross the air as this device's uplink
+  echo "the board's default route is wlan0: viewer traffic would count as uploads; use the wired port" >&2; exit 1
+fi
 P=.venv/bin/python
 CFG="--config configs/site_rubik.yaml --config configs/real_dongle_v1_derived.yaml --config configs/rubik_live.yaml"
 mkdir -p "$R"
@@ -21,7 +30,7 @@ fi
 GW=$(ip -4 route show default dev wlan0 | awk '{print $3; exit}')
 ping -I wlan0 -c 2 -W 2 "$GW" > /dev/null || { echo "no traffic over wlan0 (reconnect: nmcli connection up <ssid> ifname wlan0)" >&2; exit 1; }
 # shellcheck disable=SC2086
-$P -m demo.live --run "$R" $CFG --monitor --no-video --web "127.0.0.1:$PORT" > "$R/live.log" 2>&1 &
+$P -m demo.live --run "$R" $CFG --monitor --no-video --web "$WEB" > "$R/live.log" 2>&1 &
 LIVE=$!
 trap 'kill -TERM $LIVE 2>/dev/null || true; bash tools/ota_netns.sh down 2>/dev/null || true' EXIT
 sleep 8           # monitor mode + tcpdump start

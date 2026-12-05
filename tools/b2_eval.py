@@ -178,13 +178,70 @@ def review_stills(events: list[dict], dst: Path, tag: str) -> None:
             cv2.imwrite(str(dst / f"{tag}_{i:02d}_{e['session']}_{e['offset_s']}s.jpg"), cv2.resize(img, (960, 540)))
 
 
+def compare(ref: Path, other: Path, params: dict, kpt_conf: float) -> dict:
+    """The fitted rule on two pose extractions of the same takes (e.g. PC fp32 vs board NPU): per-sample
+    min_wrist_to_nose, clip-level outcomes, background events. Only takes present in both are used."""
+    out = {"A": params["A"], "m2n_cpu": [], "m2n_npu": [], "cpu": Counter(), "npu": Counter(), "clips_same": 0,
+           "clips": 0, "takes": []}
+    for c in load_clips():
+        if c.get("status") != "complete" or c["session"] not in LABELED:
+            continue
+        if c["role"] == "motion" and c.get("review") != "approved":
+            continue
+        ta, tb = load_take(ref, c, kpt_conf), load_take(other, c, kpt_conf)
+        if ta is None or tb is None:
+            continue
+        if not np.array_equal(ta["ts"], tb["ts"]):
+            raise SystemExit(f"{c['session']}/{c['cue']}: the two extractions sampled different frames")
+        ok = np.isfinite(ta["m2n"]) & np.isfinite(tb["m2n"])
+        out["m2n_cpu"] += ta["m2n"][ok].round(4).tolist()
+        out["m2n_npu"] += tb["m2n"][ok].round(4).tolist()
+        out["takes"].append(f"{c['session']}/{c['cue']}")
+        res = []
+        for key, t in (("cpu", ta), ("npu", tb)):
+            ev = runs(t["ts"], hits(t, params["A"], params["B"]), params["min_duration_s"], params["max_gap_s"])
+            if c["role"] == "background":
+                out[key]["bg_events"] += len(ev)
+                out[key]["bg_s"] += float(t["ts"][-1] - t["ts"][0])
+                res.append(len(ev))
+                continue
+            inside = [e for e in ev if e[1] >= c["t_start"] and e[0] <= c["t_end"]]
+            if c["b2"]:
+                out[key]["positives"] += 1
+                out[key]["tp"] += bool(inside)
+                out[key]["rest_false"] += len(ev) > len(inside)
+            else:
+                out[key]["chin"] += 1
+                out[key]["chin_false"] += bool(ev)
+            res.append((bool(inside), len(ev) - len(inside)))
+        if c["role"] == "motion":
+            out["clips"] += 1
+            out["clips_same"] += res[0] == res[1]
+    d = np.abs(np.asarray(out["m2n_cpu"]) - np.asarray(out["m2n_npu"]))
+    out["m2n_absdiff_median"] = float(np.median(d)) if d.size else float("nan")
+    out["m2n_absdiff_p90"] = float(np.percentile(d, 90)) if d.size else float("nan")
+    out["event_match"] = f"{out['clips_same']}/{out['clips']} clips"
+    out["cpu"], out["npu"] = dict(out["cpu"]), dict(out["npu"])
+    return out
+
+
 def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("--poses", required=True)
     ap.add_argument("--write-config")
     ap.add_argument("--stills", action="store_true", help="save a frame of every background event for review")
+    ap.add_argument("--against", help="second pose extraction (e.g. board NPU): score the fitted rule (eval.json "
+                                      "final) on both and write <against>/compare.json")
     a = ap.parse_args()
     poses = Path(a.poses)
+    if a.against:
+        kpt_conf = float(load_config()["vision"]["pose"]["kpt_conf"])
+        final = json.load(open(poses / "eval.json"))["final"]
+        r = compare(poses, Path(a.against), final, kpt_conf)
+        (Path(a.against) / "compare.json").write_text(json.dumps(r, default=float))
+        print({k: r[k] for k in ("cpu", "npu", "event_match", "m2n_absdiff_median", "m2n_absdiff_p90")},
+              len(r["takes"]), "takes")
+        return
     kpt_conf = float(load_config()["vision"]["pose"]["kpt_conf"])
     data = []
     for c in load_clips():

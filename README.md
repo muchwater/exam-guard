@@ -125,6 +125,21 @@ python -m replay.run --pcap data/runs/demo_dongle/net.pcap --video data/runs/dem
 - 2026-11-27 결과: UXGA 업로드 2회가 모두 `count_rule` event가 됐고, alert 1건(S1)이 났다.
 - 같은 경로를 라이브로 돌리는 방법은 위 "라이브 데모"에 있다.
 
+### 팀원 B2 녹화 + 보드 동글 실측 패킷으로 오프라인 데모 (발표용, 2026-12-06)
+```bash
+python -m tools.make_b2_demo --out data/runs/demo_b2 --real-session data/runs/live_hd4 \
+    --scene s02/cue-02 --scene s02/normal@60:upload --scene s02/cue-07:upload --scene s02/cue-14:upload
+python -m replay.run --pcap data/runs/demo_b2/net.pcap --video data/runs/demo_b2/video.mp4 \
+    --out data/runs/demo_b2/replay --config configs/real_dongle_v1_derived.yaml --config configs/b2_derived.yaml \
+    --config data/runs/demo_b2/session.yaml --render
+```
+- 장면 4개(각 7초): 귀 만지기만, 필기 중 업로드, 안경다리 한 번 누르기 + 업로드, 두 번 누르기 + 업로드.
+- 패킷: 보드 라이브 세션(`live_hd4`)의 1080p 이상 업로드 버스트를 시각만 옮겨 붙였다. 팀 MAC은 가짜 주소(`02:00:00:00:00:01`)로 바꿨다.
+- 결과(PC):
+  - net event 3, B2 event 3(귀 만지기 포함)
+  - alert 2: 누르기 두 장면, 좌석 S1
+- B2 규칙은 `configs/b2_derived.yaml` 그대로다. 데모 전용 값은 fusion pre/post 0과 카메라 지연 0뿐이다.
+
 `session.yaml`에는 데모 전용 값(fusion pre/post 0, min_duration 0)이 들어 있다. 실측값이 아니므로 파일 안에 그렇게 표시해 두었다. ExamCheat 영상을 보여 줄 때는 CC BY-SA 4.0 출처를 함께 표기한다.
 
 각 모듈은 단독 실행할 수 있다. 수치가 `TBD`인 파라미터가 필요한 경로는 `TBDError`로 멈추고 어떤 key인지 알려 준다(임의 값으로 돌지 않음).

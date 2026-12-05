@@ -116,6 +116,31 @@
   - 라이브 자세 처리가 약 9 Hz(1/0.113)보다 느리면 B2 상태가 매번 끊겨 event가 나지 않는다.
   - 보드 NPU 자세 추론은 34 ms(중앙값)로 잰 적이 있다. 카메라를 붙인 뒤 실제 처리 속도를 재야 한다.
 
+## 보드 NPU 검증 (2026-12-06)
+- 같은 녹화(s02–s04, 동작 클립과 s04 배경 10분)를 보드에서 다시 추출했다. 백엔드는 QNN HTP(`models/pose_htp.bin`, w8a16 채널별)이고, 추출 조건(10 Hz, 연기자 자리)은 같다.
+  - `python -m tools.b2_data extract --backend qnn --jobs 1 --threads 2 --stride 3` (보드)
+- 최종 규칙(`configs/b2_derived.yaml`)을 두 추출 결과에 똑같이 적용했다.
+  - `python -m tools.b2_eval --poses data/derived/b2/poses_onnx --against data/derived/b2/poses_qnn`
+  - 결과 파일: `data/derived/b2/npu/compare.json`
+
+| | PC fp32 (`models/pose.onnx`) | 보드 NPU |
+|---|---|---|
+| B2 동작 감지 | 96/97 | 96/97 |
+| 턱 괴기 오탐 | 4/4 | 4/4 |
+| 쉬는 구간 오탐 | 1 | 1 |
+| s04 배경 10분 event | 0 | 0 |
+| 클립별 판정 | | 101/101 같음 |
+
+- 손목–코 거리의 PC–NPU 차이는 샘플 12,649개에서 중앙값 0.007, p90 0.023이었다(어깨너비 단위). 최종 A(0.95)에 비해 매우 작다.
+- 위 수치는 최종 규칙을 맞춘 데이터로 잰 것이다. 두 백엔드를 비교하려는 것이고, 일반화 성능은 위 "결과"(세션 하나 빼기)를 본다.
+- **보드 처리 속도:** 합성 데모(`data/runs/demo_b2`, 1920×1080 843 프레임)를 보드에서 QNN으로 `replay.run` 했다. 다른 작업은 없었다.
+  - `vision.total` 중앙값 48.3 ms, p90 54.8 ms였다(약 21 fps).
+    - 전처리 19.9 ms, 추론 26.5 ms(NPU 실행 14.0 ms), 후처리 0.7 ms
+  - B2가 끊기지 않으려면 약 9 Hz(1/`max_gap_s`) 이상이 필요한데, 이를 충분히 넘는다.
+    - 카메라 캡처 비용은 아직 들어 있지 않다(카메라 연결 후 측정).
+  - 경고 2건과 event 시각이 PC 재생과 같았다(`data/runs/demo_b2/replay_npu`).
+  - 앞서 B2 클립 3개(633 프레임)로 잰 값은 50.4 ms였다. 그때는 보드로 녹화를 복사하는 중이었다.
+
 ## 번들 학습 코드 (쓰지 않음)
 - 번들의 `training/`은 우리 커밋 `bac74eb`에 세 파일을 더한 것이다: `tools/b2_onboard.py`, `tools/b2_session.py`, `vision/b2.py`. 나머지는 줄바꿈(CRLF)만 다르다.
   - 동작: 2초 창의 손목·안경다리 특징 13개로 로지스틱 회귀를 학습한다. 라벨은 번들의 `temple_contact`다.

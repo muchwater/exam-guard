@@ -18,6 +18,7 @@ from common.events import Alert
 LOG_W = 360          # pixels, layout only
 STRIP_H = 160
 BINS = 120           # timeline bars across the strip, layout only
+RENDER_H = 720       # rows of the video in the composed view (larger inputs are scaled down), layout only
 
 
 class DemoView:
@@ -43,8 +44,10 @@ class DemoView:
     def on_alert(self, a: Alert) -> None:
         self.alerts.append(a)
         import time as _t
+        f = a.net.features
+        size = f"{f['n_up']} MPDU" if "n_up" in f else f"{f.get('total_bytes', '?')}B"
         self.log.appendleft(f"{_t.strftime('%H:%M:%S', _t.localtime(a.ts))} seat {a.seat}: {a.behavior.label}"
-                            f" + upload {a.net.features.get('total_bytes', '?')}B")
+                            f" + upload {size}")
 
     def _timeline(self, now: float, width: int, pipe) -> np.ndarray:
         img = np.full((STRIP_H, width, 3), 30, np.uint8)
@@ -88,13 +91,18 @@ class DemoView:
             pipe.vision.seats.draw(frame, hot)
             if pipe.last_pose is not None:
                 draw(frame, pipe.last_pose.persons, self.kpt_conf)
+            k = max(1.0, frame.shape[0] / 540)          # text keeps its size on large frames
             for seat, label in pipe.vision.action.seg.active().items():
-                cv2.putText(frame, f"{seat}: {label}", (10, 24 + 20 * list(pipe.vision.action.seg.runs).index(seat)),
-                            cv2.FONT_HERSHEY_SIMPLEX, 0.6, (0, 165, 255), 2)
+                cv2.putText(frame, f"{seat}: {label}",
+                            (int(10 * k), int((24 + 20 * list(pipe.vision.action.seg.runs).index(seat)) * k)),
+                            cv2.FONT_HERSHEY_SIMPLEX, 0.6 * k, (0, 165, 255), max(2, int(2 * k)))
         return frame
 
     def on_frame(self, now: float, img: np.ndarray, pipe) -> None:
         frame = self.overlay(now, img, pipe)
+        if frame.shape[0] > RENDER_H:
+            frame = cv2.resize(frame, (round(frame.shape[1] * RENDER_H / frame.shape[0]), RENDER_H),
+                               interpolation=cv2.INTER_AREA)
         hot = {a.seat for a in self.alerts if now - a.ts <= self.hold}
         h, w = frame.shape[:2]
         panel = np.full((h, LOG_W, 3), 20, np.uint8)

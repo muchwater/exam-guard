@@ -1,0 +1,11 @@
+# Actor seat of the B2 recordings (data/raw/b2, 1920x1080). tools/b2_data.py keeps only the person whose shoulder
+# anchor (vision/seats.py) lies in S1, so people in the background are never extracted.
+vision:
+  seats:
+    S1: [[910, 300], [1130, 300], [1130, 460], [910, 460]]  # s02-s04 (one fixed camera). source: recording teammate's
+    #   foreground box (bundle configs/site_b2_foreground.yaml); the actor's anchors measured in s02 (largest person,
+    #   frames 5/105/200 of every take): x 949-1098, y 344-418, i.e. a margin of 32-44 px on every side
+b2_sessions:
+  s01:   # camera placed differently (close, frontal)
+    S1: [[804, 602], [978, 602], [978, 1026], [804, 1026]]  # source: actor's anchors measured the same way in s01:
+    #   x 844-938, y 642-986, +-40 px (the margin of the s02-s04 box)

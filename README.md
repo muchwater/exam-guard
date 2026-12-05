@@ -142,8 +142,11 @@ python -m replay.run --pcap data/runs/demo_dongle/net.pcap --video data/runs/dem
 ## 현재 상태 (2026-12-03)
 - 이상 행동: **B1 고개 숙임 유지 + B2 안경 만지기**로 확정했다.
   - ExamCheat-MultiV에서 B1 `head_drop`은 정상 필기와 구분되지 않았다(frame AUC 0.506).
-  - B2는 데이터셋에 양성 샘플이 없다.
-  - 두 행동 모두 팀원 연기 녹화로 다시 측정해야 한다(`docs/examcheat_analysis.md`).
+  - B2는 팀원 연기 녹화(2026-12-05)로 임계값을 정했다(`configs/b2_derived.yaml`, `docs/b2_dataset.md`).
+    - 세션 하나를 빼고 평가했을 때 B2 동작 95/97을 감지했다. 평소 시험 행동 30분에서는 4건이 났다.
+    - 턱 괴기와 입·턱 만지기와는 구분하지 못한다.
+    - 카메라는 팔꿈치와 손목까지 보여야 한다.
+  - B1은 아직 팀원 연기 녹화로 다시 측정해야 한다(`docs/examcheat_analysis.md`).
 - 좌석 특정: ExamCheat의 정상 행동으로 분석한 결과는 다음과 같다(`docs/seat_evidence.md`).
   - 조건: 30석, 수학(업로드 30회), 촬영 자세 recall 0.8.
   - B1 임계값이 0.227이면 약 6번째 업로드에서 좌석이 특정된다.

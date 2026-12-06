@@ -1,0 +1,383 @@
+{
+ "label": "a_idle",
+ "start": 1796534817.6541572,
+ "interval_s": 1.0,
+ "duration_s": 4800.0,
+ "kernel": "6.8.0-1089-qcom",
+ "host": "ubuntu",
+ "ncpu": 8,
+ "policies": [
+  {
+   "policy": "policy0",
+   "cpus": "0 1 2 3",
+   "governor": "schedutil",
+   "cpuinfo_min_mhz": 300.0,
+   "cpuinfo_max_mhz": 1958.4
+  },
+  {
+   "policy": "policy4",
+   "cpus": "4 5 6",
+   "governor": "schedutil",
+   "cpuinfo_min_mhz": 691.2,
+   "cpuinfo_max_mhz": 2400.0
+  },
+  {
+   "policy": "policy7",
+   "cpus": "7",
+   "governor": "schedutil",
+   "cpuinfo_min_mhz": 806.4,
+   "cpuinfo_max_mhz": 2707.2
+  }
+ ],
+ "zones": {
+  "cpu0": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    },
+    {
+     "type": "active",
+     "temp_c": 65.0
+    },
+    {
+     "type": "active",
+     "temp_c": 80.0
+    },
+    {
+     "type": "active",
+     "temp_c": 90.0
+    }
+   ]
+  },
+  "cpu1": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu2": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu3": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpuss0": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpuss1": {
+   "trips": [
+    {
+     "type": "hot",
+     "temp_c": 125.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu4": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu5": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu6": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu7": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu8": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu9": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu10": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu11": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  }
+ },
+ "soc_temp_zones": [
+  "cpu0",
+  "cpu1",
+  "cpu2",
+  "cpu3",
+  "cpuss0",
+  "cpuss1",
+  "cpu4",
+  "cpu5",
+  "cpu6",
+  "cpu7",
+  "cpu8",
+  "cpu9",
+  "cpu10",
+  "cpu11"
+ ],
+ "cooling": [
+  {
+   "type": "idle-cpu0",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu1",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu2",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu3",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu4",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu5",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu6",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu7",
+   "max_state": "100"
+  },
+  {
+   "type": "cpufreq-cpu0",
+   "max_state": "9"
+  },
+  {
+   "type": "cpufreq-cpu4",
+   "max_state": "9"
+  },
+  {
+   "type": "cpufreq-cpu7",
+   "max_state": "10"
+  },
+  {
+   "type": "cdsp:cdsp_sw",
+   "max_state": "7"
+  },
+  {
+   "type": "pwm-fan",
+   "max_state": "0"
+  },
+  {
+   "type": "devfreq-3d00000.qcom,kgsl-3d0",
+   "max_state": "5"
+  },
+  {
+   "type": "qcom-battmgr-dcin",
+   "max_state": "4"
+  }
+ ],
+ "procs": {
+  "live": "demo.live",
+  "tcpdump": "tcpdump",
+  "upload_server": "capture.upload_server",
+  "http_server": "http.server",
+  "tailscaled": "tailscaled"
+ },
+ "commit": "bfb5201+resource_monitor",
+ "note": "board idle: no exam-guard process, dongle managed, wlan0 associated, one ssh session held open",
+ "ps_at_start": [
+  "    PID COMMAND         %CPU   RSS COMMAND",
+  " 101622 python          71.4 12612 .venv/bin/python -m tools.resource_monitor record --out data/runs/res_a_idle/res --duration 4800 --label a_idle --proc live=demo.live --proc tcpdump=tcpdump --proc upload_server=capture.upload_server --proc http_server=http.server --proc tailscaled=tailscaled --commit bfb5201+resource_monitor --note board idle: no exam-guard process, dongle managed, wlan0 associated, one ssh session held open",
+  " 101571 sshd             7.6  8900 sshd: ubuntu [priv]",
+  " 101522 sshd             1.9  8896 sshd: ubuntu [priv]",
+  "   1632 wpa_supplicant   0.4 11656 /usr/sbin/wpa_supplicant -u -s -O DIR=/run/wpa_supplicant GROUP=netdev",
+  "   3929 tailscaled       0.2 38100 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641",
+  "  24054 NetworkManager   0.1 19960 /usr/sbin/NetworkManager --no-daemon",
+  "  79057 RTW_CMD_THREAD   0.1     0 [RTW_CMD_THREAD]",
+  " 101290 kworker/0:2-eve  0.0     0 [kworker/0:2-events]",
+  " 101143 systemd          0.0 12496 /usr/lib/systemd/systemd --user",
+  "  99677 kworker/2:3-mm_  0.0     0 [kworker/2:3-mm_percpu_wq]",
+  "   1477 dbus-daemon      0.0  5480 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only",
+  " 101294 kworker/u16:2-e  0.0     0 [kworker/u16:2-events_power_efficient]",
+  " 101010 kworker/u17:0-u  0.0     0 [kworker/u17:0-ufs_clk_gating_0]",
+  " 101157 wireplumber      0.0 14740 /usr/bin/wireplumber",
+  "   1581 sugov:0          0.0     0 [sugov:0]",
+  "   1596 sugov:7          0.0     0 [sugov:7]",
+  "  99747 kworker/u16:0-e  0.0     0 [kworker/u16:0-events_power_efficient]",
+  "  99609 kworker/u16:1-f  0.0     0 [kworker/u16:1-flush-8:0]",
+  "  27451 snapd            0.0 44124 /snap/snapd/current/usr/lib/snapd/snapd",
+  " 101016 kworker/u16:4-e  0.0     0 [kworker/u16:4-events_power_efficient]",
+  "  99510 kworker/1:0-mm_  0.0     0 [kworker/1:0-mm_percpu_wq]",
+  "      1 systemd          0.0 15076 /usr/lib/systemd/systemd --system --deserialize=108",
+  "    722 multipathd       0.0 28116 /sbin/multipathd -d -s",
+  " 101138 sshd             0.0  8900 sshd: ubuntu [priv]",
+  "     75 kcompactd0       0.0     0 [kcompactd0]",
+  " 101154 pipewire         0.0 11380 /usr/bin/pipewire",
+  "  84074 fwupd            0.0 54932 /usr/libexec/fwupd/fwupd",
+  "   1098 brcmf_wdog/mmc1  0.0     0 [brcmf_wdog/mmc1:0001:1]",
+  "     17 rcu_preempt      0.0     0 [rcu_preempt]"
+ ],
+ "end": 1796539617.7244499,
+ "samples": 4800
+}

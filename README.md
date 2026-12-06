@@ -192,6 +192,10 @@ python -m replay.run --pcap data/runs/demo_b2/net.pcap --video data/runs/demo_b2
   - 정확도(CPU fp32 대비): 키포인트 오차 중앙값 0.39%, head_drop 편향 −0.016.
   - w8a8은 출력 양자화 때문에 사람을 하나도 검출하지 못했다.
   - B1 임계값은 NPU 백엔드로 다시 측정한다.
+- 보드 자원 사용량(`docs/resource_use.md`):
+  - (a) 대기 80분: CPU 평균 0.9%, SoC 46.1 °C, throttling 없음.
+  - 전력은 보드에서 읽을 수 없다. 외부 USB-C PD 측정기가 필요하다.
+  - (b) network만은 66–68분 사이에 보드가 응답을 멈춰 다시 잰다.
 - 보드 측정(카메라 지연, 좌석)은 아직 하지 않았다. `python -m tools.list_tbd`로 남은 항목을 본다.
 
 ## 한계

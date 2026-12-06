@@ -243,6 +243,9 @@ def _slope_per_h(t, y) -> float | None:
     return round(float(np.polyfit((t - t[0]) / 3600.0, y, 1)[0]), 4)
 
 
+TAU_MAX_RUNS = 20   # tau search upper bound in run lengths (analysis choice: beyond it the fit is a straight line)
+
+
 def thermal_settling(t, temp) -> dict:
     """Fit T(t) = T_inf - (T_inf - T_0) exp(-t / tau) (first-order step response) to the 60-s moving mean;
     t95 = 3 tau is the time to 95 % of the rise (standard first-order settling time). tau by grid search,
@@ -255,7 +258,7 @@ def thermal_settling(t, temp) -> dict:
     ym = np.convolve(y, np.ones(w) / w, mode="valid")
     tm = t[w // 2: w // 2 + ym.size]
     best = None
-    for tau in np.geomspace(10.0, 20 * max(tm[-1], 1.0), 400):
+    for tau in np.geomspace(10.0, TAU_MAX_RUNS * max(tm[-1], 1.0), 400):
         e = np.exp(-tm / tau)
         A = np.stack([1 - e, e], axis=1)                    # T = T_inf (1 - e) + T_0 e
         coef, *_ = np.linalg.lstsq(A, ym, rcond=None)
@@ -269,8 +272,14 @@ def thermal_settling(t, temp) -> dict:
     out = {"tau_s": round(tau, 1), "t_inf_c": round(tinf, 2), "t_0_c": round(t0, 2), "rise_c": round(rise, 2),
            "t95_s": round(3 * tau, 1), "rmse_c": round(r, 3), "sensor_step_c": res,
            "first_5min_mean_c": round(float(y[t < 300].mean()), 2), "last_5min_mean_c": round(float(y[t > t[-1] - 300].mean()), 2)}
+    drift = out["last_5min_mean_c"] - out["first_5min_mean_c"]
     if res is not None and abs(rise) < res:
         out["verdict"] = "no rise beyond one sensor step (flat)"
+    elif rise < 0:
+        out["verdict"] = f"no heating: falls {drift:+.2f} C from the first to the last 5 min (ambient drift)"
+    elif tau >= TAU_MAX_RUNS * tm[-1] * 0.99:
+        out["verdict"] = (f"still rising at the end, almost linearly ({drift:+.2f} C first to last 5 min); "
+                          f"no plateau inside the run")
     elif 3 * tau <= t[-1]:
         out["verdict"] = f"settled: t95 {3 * tau / 60:.1f} min < run {t[-1] / 60:.1f} min"
     else:

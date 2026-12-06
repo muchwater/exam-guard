@@ -2,6 +2,7 @@
 
     python -m tools.resource_monitor record --out <run>/res --duration 4800 --label b_network \
         --proc live=demo.live --proc tcpdump=tcpdump --proc server=upload_server
+    python -m tools.resource_monitor journal <run>/res          # on the board, after the run: OS jobs in the window
     python -m tools.resource_monitor summarize <run>/res [<run>/res ...] [--live <run>] --out summary.json
 
 record samples every --interval seconds (stdlib only, /proc and /sys reads) until --duration passes, <out>/STOP
@@ -322,6 +323,50 @@ def live_trends(run: Path, t0: float) -> dict:
     return out
 
 
+# systemd catalog message ids (systemd/catalog/systemd.catalog.in): unit starting, unit started/finished,
+# unit resources consumed (carries CPU_USAGE_NSEC)
+JOB_STARTING = "7d4958e842da4a758f6c1cdc7b36dcc5"
+JOB_DONE = "39f53479d3a045ac8e11786248231fbf"
+JOB_RESOURCES = "ae8f7b866b0347b9af31fe1c80b127c0"
+
+
+def journal(a) -> None:
+    """OS background jobs (systemd .service units started by PID 1, e.g. apt-daily) during a recorded run, from the
+    system journal: unit name, start, end, CPU time. Written to <res>/os_jobs.json; summarize lists them and reports
+    the CPU statistics with and without their windows, since they fire on their own timers in any condition."""
+    res = Path(a.res)
+    meta = json.loads((res / "meta.json").read_text())
+    t0, t1 = meta["start"], meta.get("end") or time.time()
+    txt = subprocess.run(["journalctl", "-q", "-o", "json", "_PID=1", "--since", f"@{int(t0)}", "--until", f"@{int(t1) + 1}"],
+                         capture_output=True, text=True, check=True).stdout
+    out = parse_jobs(txt.splitlines())
+    (res / "os_jobs.json").write_text(json.dumps(out, indent=1) + "\n")
+    print(f"{len(out)} jobs -> {res / 'os_jobs.json'}: " +
+          ", ".join(f"{j['unit']} {j['cpu_s']} s" for j in out if (j["cpu_s"] or 0) >= 1.0))
+
+
+def parse_jobs(lines) -> list[dict]:
+    """journalctl -o json lines from PID 1 -> [{unit, t_start, t_end, cpu_s}] for .service units, by start time."""
+    jobs: dict[str, list[dict]] = {}
+    for line in lines:
+        try:
+            d = json.loads(line)
+        except ValueError:
+            continue
+        u, mid = d.get("UNIT"), d.get("MESSAGE_ID")
+        if not u or not u.endswith(".service"):
+            continue
+        t = int(d["__REALTIME_TIMESTAMP"]) / 1e6
+        if mid == JOB_STARTING:
+            jobs.setdefault(u, []).append({"unit": u, "t_start": t, "t_end": None, "cpu_s": None})
+        elif mid in (JOB_DONE, JOB_RESOURCES) and jobs.get(u):
+            j = jobs[u][-1]
+            j["t_end"] = t if j["t_end"] is None else max(j["t_end"], t)
+            if d.get("CPU_USAGE_NSEC"):
+                j["cpu_s"] = round(int(d["CPU_USAGE_NSEC"]) / 1e9, 3)
+    return sorted((j for js in jobs.values() for j in js), key=lambda j: j["t_start"])
+
+
 def summarize(a) -> None:
     import numpy as np
     result = {}
@@ -348,6 +393,17 @@ def summarize(a) -> None:
             if k.startswith("cool_") and not k.startswith("cool_idle-"):
                 v = cols[k]
                 thr[k] = {"max_state": float(np.nanmax(v)), "frac_nonzero": round(float(np.mean(v > 0)), 4)}
+        oj = d / "os_jobs.json"
+        if oj.exists():
+            jobs = json.loads(oj.read_text())
+            rep["os_jobs"] = [{"unit": j["unit"], "t_start_min": round((j["t_start"] - meta["start"]) / 60, 2),
+                               "dur_s": None if j["t_end"] is None else round(j["t_end"] - j["t_start"], 1),
+                               "cpu_s": j["cpu_s"]} for j in jobs]
+            busy = np.zeros(t.size, bool)
+            for j in jobs:
+                busy |= (t >= j["t_start"] - 1) & (t <= (j["t_end"] or j["t_start"]) + 1)
+            rep["outside_os_jobs"] = {"samples": int((~busy).sum()), "cpu_total": _stats(cols["cpu_total"][~busy]),
+                                      "note": "samples outside [start - 1 s, end + 1 s] of every OS job"}
         rep["throttling"] = thr
         rep["throttled"] = any(v.get("frac_below_max", 0) > 0 or v.get("frac_nonzero", 0) > 0 for v in thr.values())
         rep["soc_temp_trips_c"] = sorted({tp["temp_c"] for z in meta["zones"].values() for tp in z["trips"]
@@ -393,8 +449,10 @@ def main() -> None:
     s.add_argument("runs", nargs="+")
     s.add_argument("--live", action="append", help="demo.live run dir for the matching run (repeat, in order)")
     s.add_argument("--out", required=True)
+    j = sub.add_parser("journal")
+    j.add_argument("res", help="<run>/res of a finished recording (on the board)")
     a = ap.parse_args()
-    record(a) if a.cmd == "record" else summarize(a)
+    {"record": record, "summarize": summarize, "journal": journal}[a.cmd](a)
 
 
 if __name__ == "__main__":

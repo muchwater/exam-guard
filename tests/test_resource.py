@@ -35,3 +35,15 @@ def test_thermal_settling_flat():
     y = np.full(t.size, 49.6)
     y[::7] = 50.0
     assert thermal_settling(t, y)["verdict"].startswith("flat")
+
+
+def test_parse_jobs():
+    import json
+    from tools.resource_monitor import JOB_DONE, JOB_RESOURCES, JOB_STARTING, parse_jobs
+    def ev(t, mid, unit, **kw):
+        return json.dumps({"__REALTIME_TIMESTAMP": str(int(t * 1e6)), "MESSAGE_ID": mid, "UNIT": unit, **kw})
+    lines = [ev(100, JOB_STARTING, "apt-daily.service"), ev(101, JOB_STARTING, "session-3.scope"),
+             ev(120, JOB_RESOURCES, "apt-daily.service", CPU_USAGE_NSEC="16700000000"),
+             ev(122, JOB_DONE, "apt-daily.service"), "not json"]
+    jobs = parse_jobs(lines)
+    assert jobs == [{"unit": "apt-daily.service", "t_start": 100.0, "t_end": 122.0, "cpu_s": 16.7}]

@@ -1,0 +1,7 @@
+# Camera mode for every camera measurement (docs/resource_use.md). The device itself (vision.camera.source) is
+# board-specific: set it in configs/site_rubik.yaml (not committed) from `python -m vision.camera --list`.
+vision:
+  camera:
+    width: 1920    # source: measurement instruction 2026-12-06 (camera fixed at 1080p 30 fps for all comparisons)
+    height: 1080   # source: same
+    fps: 30        # source: same; the delivered rate is checked with `python -m vision.camera --measure-fps 300`

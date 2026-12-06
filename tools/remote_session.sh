@@ -8,6 +8,7 @@
 # [host:]port and auto: as in tools/live_session.sh.
 # Prints the server's link-local address (give it to remote_uploads.sh); afterwards <run dir>/server_log.jsonl holds
 # the upload server's receive times on the board clock (the ground truth for tools/remote_labels.py).
+# EG_VIDEO_CFG="<camera config> [more configs]": run the camera too (no --no-video; headless, --no-show).
 set -eu
 cd ~/exam-guard
 R=data/runs/$1; ETH=$2; DEV=$3; WEB=${4:-8765}; MAX=${5:-1500}
@@ -20,11 +21,13 @@ if [ "$VIA" = wlan0 ]; then        # ssh and the browser view would cross the ai
 fi
 P=.venv/bin/python
 CFG="--config configs/site_rubik.yaml --config $DEV --config configs/real_dongle_v1_derived.yaml --config configs/rubik_live.yaml"
+VID=--no-video
+if [ -n "${EG_VIDEO_CFG:-}" ]; then VID="--no-show"; for c in $EG_VIDEO_CFG; do VID="$VID --config $c"; done; fi
 mkdir -p "$R"
 rm -f "$R/STOP"
 T0=$(date +%s.%N)
 # shellcheck disable=SC2086
-$P -m demo.live --run "$R" $CFG --monitor --no-video --web "$WEB" > "$R/live.log" 2>&1 &
+$P -m demo.live --run "$R" $CFG --monitor $VID --web "$WEB" > "$R/live.log" 2>&1 &
 LIVE=$!
 trap 'kill -TERM $LIVE 2>/dev/null || true; bash tools/ota_netns.sh down 2>/dev/null || true' EXIT
 sleep 8

@@ -22,6 +22,8 @@ Plans (values from configs/default.yaml unless noted):
          of the earlier plan (dongle_calib1/2) end with 4, labelled "concurrent": "page_load".
 JPEG payloads are synth.netsim.images.jpeg_encode (the synthetic set's exact bytes).
 --export DIR writes a plan as plan.tsv + JPEGs for another team device that runs tools/remote_uploads.sh (bash + curl).
+--repeat N runs the plan's steps N times back to back with the same seed (exam-length runs, docs/resource_use.md);
+--print-duration prints the plan's scheduled time (sleeps, idles, pings; uploads and page loads add their transfer time).
 """
 from __future__ import annotations
 
@@ -173,12 +175,19 @@ def main() -> None:
     ap.add_argument("--config", action="append", default=[])
     ap.add_argument("--print-blob-sizes", action="store_true", help="download sizes the server must host")
     ap.add_argument("--export", metavar="DIR", help="write the plan (plan.tsv + JPEGs) for tools/remote_uploads.sh")
+    ap.add_argument("--repeat", type=int, default=1, help="run the plan's steps this many times (same seed)")
+    ap.add_argument("--print-duration", action="store_true", help="scheduled seconds and upload count, then exit")
     a = ap.parse_args()
     cfg = load_config(*a.config)
     if a.print_blob_sizes:
         print(" ".join(str(n) for n in page_sizes(cfg)))
         return
-    steps = plan_steps(a.plan, a.seed, cfg)
+    steps = plan_steps(a.plan, a.seed, cfg) * a.repeat
+    if a.print_duration:
+        sched = sum(st[1] for st in steps if st[0] in ("idle", "sleep")) + sum(st[4] for st in steps if st[0] == "ping")
+        print(f"{sched:.0f} s scheduled, {sum(st[0] == 'upload' for st in steps)} uploads, "
+              f"{sum(st[0] == 'page' for st in steps)} page loads")
+        return
     if a.export:
         export_plan(steps, cfg, Path(a.export))
         return

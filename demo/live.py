@@ -13,7 +13,9 @@ therefore sees the same sequence as replay.run on the recording.
 Records <run>/capture.pcap (raw sniffer frames, before BlockAck reconstruction) and, with a camera,
 <run>/video.mp4 + .frames.csv, so the run replays with
     python -m replay.run --pcap <run>/capture.pcap [--video <run>/video.mp4] --out <run>/replay --config ...
-Outputs: alerts.jsonl, net_events.jsonl, behavior_events.jsonl, latency.csv, live_stats.json (frame arrival delays:
+Outputs: alerts.jsonl, net_events.jsonl, behavior_events.jsonl, latency.csv (streamed, with wall time),
+net_detect.csv (detection delay of each network event, for time trends), with a camera behavior_detect.csv and
+alerts_wall.csv (host time each behavior event / alert was emitted: alert delay, docs/resource_use.md), live_stats.json (frame arrival delays:
 the source for capture.delivery_delay_s; late frames; detection delay of each network event).
 Without a camera (vision.camera.source TBD, or --no-video) the run is network-only. If the sniffer fails, the demo
 keeps running vision-only and says so.
@@ -106,6 +108,7 @@ def _run(a, cfg: dict, run: Path, stop: dict) -> None:
         raise SystemExit("neither sniffer nor camera is running")
 
     pipe = Pipeline(cfg, with_vision=cam is not None)
+    pipe.lat.stream_to(run / "latency.csv")               # rows with wall time, not kept in memory
     view = None
     if cam is not None and not a.no_show:
         from demo.view import DemoView
@@ -124,18 +127,27 @@ def _run(a, cfg: dict, run: Path, stop: dict) -> None:
 
     pending: collections.deque = collections.deque()      # camera frames waiting for their time to be final
     detect_delay: list[float] = []                         # host time an event became known - its t_end
-    n_ev = 0
+    detect_rows: list[tuple[float, float, float]] = []     # (t_start, t_end, host time known) per network event
+    beh_rows: list[tuple[float, float, float, str, str]] = []   # same per behavior event (+ seat, label)
+    alert_rows: list[tuple] = []                           # per alert: data time, host time emitted, both events
+    n_ev = n_beh = 0
     last_ts = 0.0
 
     def announce(alerts, now_wall: float) -> None:
-        nonlocal n_ev
+        nonlocal n_ev, n_beh
+        for b in pipe.beh_events[n_beh:]:
+            beh_rows.append((b.t_start, b.t_end, now_wall, b.seat, b.label))
+        n_beh = len(pipe.beh_events)
         for e in pipe.net_events[n_ev:]:
             detect_delay.append(now_wall - e.t_end)
+            detect_rows.append((e.t_start, e.t_end, now_wall))
             print(f"[NET] {time.strftime('%H:%M:%S', time.localtime(e.t_start))} upload-like burst "
                   f"{(e.t_end - e.t_start) * 1e3:.0f} ms, features {json.dumps(e.features, default=float)}, "
                   f"known {1e3 * (now_wall - e.t_end):.0f} ms after it ended", flush=True)
         n_ev = len(pipe.net_events)
         for al in alerts:
+            alert_rows.append((al.ts, now_wall, al.seat, al.behavior.label, al.behavior.t_start, al.behavior.t_end,
+                               al.net.t_start, al.net.t_end))
             print(f"[ALERT] seat={al.seat} {al.behavior.label}", flush=True)
             if view:
                 view.on_alert(al)
@@ -228,6 +240,19 @@ def _run(a, cfg: dict, run: Path, stop: dict) -> None:
         _dump(run / "net_events.jsonl", pipe.net_events)
         _dump(run / "behavior_events.jsonl", pipe.beh_events)
         pipe.lat.dump_csv(run / "latency.csv")
+        with open(run / "net_detect.csv", "w", newline="") as f:
+            w = csv.writer(f)
+            w.writerow(["t_start", "t_end", "t_known", "delay_s"])
+            w.writerows((f"{a:.6f}", f"{b:.6f}", f"{c:.6f}", f"{c - b:.6f}") for a, b, c in detect_rows)
+        if cam is not None:
+            with open(run / "behavior_detect.csv", "w", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(["t_start", "t_end", "t_known", "delay_s", "seat", "label"])
+                w.writerows((f"{a:.6f}", f"{b:.6f}", f"{c:.6f}", f"{c - b:.6f}", st, lb) for a, b, c, st, lb in beh_rows)
+            with open(run / "alerts_wall.csv", "w", newline="") as f:
+                w = csv.writer(f)
+                w.writerow(["t_alert", "t_emitted", "seat", "label", "beh_t_start", "beh_t_end", "net_t_start", "net_t_end"])
+                w.writerows((f"{r[0]:.6f}", f"{r[1]:.6f}", r[2], r[3], *(f"{x:.6f}" for x in r[4:])) for r in alert_rows)
         dd = np.asarray(detect_delay)
         stats = {"config": a.config, "network": feed.stats() if feed else None,
                  "net_events": len(pipe.net_events), "alerts": len(pipe.alerts),

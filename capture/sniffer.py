@@ -18,6 +18,7 @@ import queue
 import subprocess
 import threading
 import time
+from array import array
 from pathlib import Path
 from typing import BinaryIO, Callable, Optional
 
@@ -121,7 +122,7 @@ class LiveFeed:
         self.recon.passthrough = not ba_recon                # reorder buffer only
         self.ready: list[tuple[float, bytes]] = []             # final in capture order, not yet due (> final time)
         self.released = float("-inf")
-        self.delays: list[float] = []
+        self.delays = array("d")                        # 8 B per frame (capped below): exam-length runs
         self.late = 0
         self.n_in = 0
 
@@ -165,7 +166,7 @@ class LiveFeed:
         return out + self._emit(rest)
 
     def stats(self) -> dict:
-        d = np.asarray(self.delays) if self.delays else np.zeros(0)
+        d = np.frombuffer(self.delays, dtype=np.float64) if len(self.delays) else np.zeros(0)
         q = (lambda x: float(np.quantile(d, x)) if d.size else None)
         return {"frames_in": self.n_in, "late": self.late, "delivery_delay_s_used": self.delay,
                 "arrival_delay_s": {"n": int(d.size), "p50": q(0.5), "p99": q(0.99), "p999": q(0.999),

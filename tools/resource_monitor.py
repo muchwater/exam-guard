@@ -272,14 +272,14 @@ def thermal_settling(t, temp) -> dict:
     out = {"tau_s": round(tau, 1), "t_inf_c": round(tinf, 2), "t_0_c": round(t0, 2), "rise_c": round(rise, 2),
            "t95_s": round(3 * tau, 1), "rmse_c": round(r, 3), "sensor_step_c": res,
            "first_5min_mean_c": round(float(y[t < 300].mean()), 2), "last_5min_mean_c": round(float(y[t > t[-1] - 300].mean()), 2)}
-    drift = out["last_5min_mean_c"] - out["first_5min_mean_c"]
-    if res is not None and abs(rise) < res:
-        out["verdict"] = "no rise beyond one sensor step (flat)"
+    change = rise * (np.exp(-tm[0] / tau) - np.exp(-tm[-1] / tau))   # fitted change over the smoothed run
+    out["fit_change_in_run_c"] = round(float(change), 2)
+    if res is not None and abs(change) < res:
+        out["verdict"] = "flat: fitted change inside the run below one sensor step"
     elif rise < 0:
-        out["verdict"] = f"no heating: falls {drift:+.2f} C from the first to the last 5 min (ambient drift)"
+        out["verdict"] = f"no heating: falls {change:+.2f} C inside the run (fit; ambient drift)"
     elif tau >= TAU_MAX_RUNS * tm[-1] * 0.99:
-        out["verdict"] = (f"still rising at the end, almost linearly ({drift:+.2f} C first to last 5 min); "
-                          f"no plateau inside the run")
+        out["verdict"] = f"still rising at the end, almost linearly ({change:+.2f} C inside the run); no plateau"
     elif 3 * tau <= t[-1]:
         out["verdict"] = f"settled: t95 {3 * tau / 60:.1f} min < run {t[-1] / 60:.1f} min"
     else:

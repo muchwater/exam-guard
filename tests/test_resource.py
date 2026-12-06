@@ -34,4 +34,4 @@ def test_thermal_settling_flat():
     t = np.arange(3000.0)
     y = np.full(t.size, 49.6)
     y[::7] = 50.0
-    assert thermal_settling(t, y)["verdict"].startswith("no rise")
+    assert thermal_settling(t, y)["verdict"].startswith("flat")

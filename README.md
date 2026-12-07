@@ -157,6 +157,14 @@ python -m replay.run --pcap data/runs/demo_exam/net.pcap --video data/runs/demo_
   - 결과는 `replay/seat_init.json`에 남는다.
 - 패킷: S2가 만질 때마다 보드 동글 라이브 세션(`live_hd4`)의 실측 업로드 버스트를 하나씩 붙였다. 시각만 옮겼고, MAC은 가짜 주소다.
   - 업로드 시각은 영상 프레임을 보고 정했다. 감지기 출력에서 가져오면 결과가 순환 논리가 된다.
+- 보드에서 렌더한 결과(NPU QNN HTP, `replay_npu/render.mp4`):
+  - 업로드 event 4/4, B2 event 15건, alert 5건(S2 4, S5 1).
+  - 좌석 점수: S2 4/4, p = 3.5×10⁻⁴(보정 0.035).
+  - `vision.total` 중앙값 36.8 ms, p90 39.8 ms.
+  - 화면 구성:
+    - 영상 위: 좌석 영역, 사람별 상태(B2 주황, alert와 특정된 좌석 빨강), 0단계 좌석 설정, alert 배너.
+    - 오른쪽 패널: 파이프라인 수치, 좌석별 의심 점수 막대와 α 선, 업로드마다의 점수 그래프.
+    - 화면의 숫자는 모두 이 실행에서 나온 값이다.
 - 결과(PC, ONNX 자세):
   - 업로드 event 4/4, B2 event 16건(S1 9, S2 4, S4 2, S5 1).
   - alert 5건: S2 4건, 첫 업로드에 우연히 겹친 S5 1건.

@@ -45,7 +45,8 @@ def show(size: int) -> None:
             break
 
 
-def decode(video: Path, ts_csv: Path, offset: float, every: int = 1) -> list[dict]:
+def decode(video: Path, ts_csv: Path, offset: float, every: int = 1, t_from: float = 0.0,
+           t_to: float = float("inf")) -> list[dict]:
     with open(ts_csv) as f:
         ts = [float(r["ts"]) for r in csv.DictReader(f)]
     det = cv2.QRCodeDetector()
@@ -55,7 +56,7 @@ def decode(video: Path, ts_csv: Path, offset: float, every: int = 1) -> list[dic
         ok, img = cap.read()
         if not ok or i >= len(ts):
             break
-        if i % every == 0:
+        if i % every == 0 and t_from <= ts[i] <= t_to:
             txt, _pts, _ = det.detectAndDecode(img)
             shown = int(txt[len(PREFIX):]) / 1000 if txt.startswith(PREFIX) and txt[len(PREFIX):].isdigit() else None
             rows.append({"frame": i, "ts": ts[i], "shown": shown,
@@ -66,7 +67,8 @@ def decode(video: Path, ts_csv: Path, offset: float, every: int = 1) -> list[dic
 
 def analyze(a) -> None:
     video = Path(a.video)
-    rows = decode(video, Path(a.frames) if a.frames else video.with_suffix(".frames.csv"), a.offset, a.every)
+    rows = decode(video, Path(a.frames) if a.frames else video.with_suffix(".frames.csv"), a.offset, a.every,
+                  a.t_from, a.t_to)
     d = np.array([r["delay_s"] for r in rows if r["delay_s"] is not None])
     out = {"video": str(video), "offset_display_minus_board_s": a.offset, "offset_source": a.offset_source,
            "frames": len(rows), "decoded": int(d.size), "min_frames": MIN_FRAMES, "enough": bool(d.size >= MIN_FRAMES)}
@@ -94,6 +96,8 @@ def main() -> None:
     z.add_argument("--offset", type=float, default=0.0, help="display host clock - board clock, s (0: board display)")
     z.add_argument("--offset-source", default="board display (same clock)", help="where --offset came from")
     z.add_argument("--every", type=int, default=1, help="decode every k-th frame")
+    z.add_argument("--t-from", type=float, default=0.0, help="decode only frames with ts >= this (board clock)")
+    z.add_argument("--t-to", type=float, default=float("inf"), help="decode only frames with ts <= this")
     z.add_argument("--out", required=True)
     a = ap.parse_args()
     show(a.size) if a.cmd == "show" else analyze(a)

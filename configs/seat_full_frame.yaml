@@ -1,0 +1,7 @@
+# One seat covering the whole 1920x1080 frame, for camera tests with a single team member in view (resource use
+# condition c/d, camera delay, alert delay trials; docs/resource_use.md). A classroom placement needs real seat
+# polygons from tools/seat_annotator.py instead.
+vision:
+  seats:
+    S1: [[0, 0], [1920, 0], [1920, 1080], [0, 1080]]  # source: test setup 2026-12-07 (one person in view, so every
+    #   detected person belongs to the one seat); frame size from configs/camera_imx708_1080p.yaml

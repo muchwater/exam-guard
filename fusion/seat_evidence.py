@@ -87,8 +87,10 @@ class SeatEvidence:
         self.t1: Optional[float] = None
 
     @classmethod
-    def from_config(cls, cfg: dict) -> "SeatEvidence":
-        seats, pre, post = require(cfg, "vision.seats", "fusion.pre_s", "fusion.post_s")
+    def from_config(cls, cfg: dict, seats: Optional[list[str]] = None) -> "SeatEvidence":
+        """seats: the seat names when vision.seats is auto (set up from the first frames, vision/seat_init.py)."""
+        pre, post = require(cfg, "fusion.pre_s", "fusion.post_s")
+        seats = seats if seats is not None else require(cfg, "vision.seats")
         labels = cfg["fusion"].get("behavior_labels")
         alpha = (cfg["fusion"].get("evidence") or {}).get("alpha")
         return cls(list(seats), float(pre), float(post), set(labels) if labels else None,

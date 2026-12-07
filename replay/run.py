@@ -79,8 +79,9 @@ class Pipeline:
         if with_vision:
             from vision.pipeline import VisionPipeline
             self.vision = VisionPipeline(cfg, self.lat)
-            if fuse:
+            if fuse and self.vision.seats is not None:
                 self.evidence = SeatEvidence.from_config(cfg)
+        self._cfg, self._fuse = cfg, fuse          # seats: auto -> the evidence starts once the seats are set up
         self.net_events: list[NetEvent] = []
         self.beh_events: list[BehaviorEvent] = []
         self.alerts: list[Alert] = []
@@ -123,6 +124,10 @@ class Pipeline:
         a = self._on_net(nevs, ts)
         if self.vision is not None:
             self.last_pose, bevs = self.vision.process(idx, ts, img)
+            if self._fuse and self.evidence is None and self.vision.seats is not None:
+                self.evidence = SeatEvidence.from_config(self._cfg, list(self.vision.seats.polys))
+                for e in self.net_events:                       # uploads seen while the seats were being set up
+                    self.evidence.add_net(e)
             if self.evidence is not None:
                 self.evidence.observe(ts)
             a += self._on_beh(bevs, ts)
@@ -241,6 +246,8 @@ def main() -> None:
         view.close()
     if video:
         video.close()
+    if pipe.vision is not None and pipe.vision.seat_init_result is not None:
+        (out / "seat_init.json").write_text(json.dumps(pipe.vision.seat_init_result, indent=1) + "\n")
     _dump(out / "alerts.jsonl", pipe.alerts)
     _dump(out / "net_events.jsonl", pipe.net_events)
     _dump(out / "behavior_events.jsonl", pipe.beh_events)

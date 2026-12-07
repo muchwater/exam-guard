@@ -64,7 +64,12 @@ vision:
     iou_thres: 0.7    # source: Ultralytics 8.3.40 ultralytics/cfg/default.yaml `iou: 0.7` (NMS IoU)
     kpt_conf: 0.5     # source: Ultralytics 8.3.40 ultralytics/engine/results.py Keypoints.__init__:
                       #   "mask = keypoints[..., 2] < 0.5  # points with conf < 0.5 (not visible)"
-  seats: TBD          # {seat_name: [[x, y], ...] polygon in pixels}; source: tools/seat_annotator.py per camera placement
+  seats: TBD          # {seat_name: [[x, y], ...] polygon in pixels}; source: tools/seat_annotator.py per camera placement,
+                      #   or "auto": set up from the first seat_init.seconds of video (vision/seat_init.py)
+  seat_init:
+    seconds: 1.0      # source: protocol -- examinees are seated when the camera starts; 1 s = 30 frames at 30 fps
+                      #   (14 at the board camera's 14.37 fps), and the modal person count over them ignores a
+                      #   person missed in single frames
   action:
     classifier: rule  # rule | model
     min_duration_s: TBD   # source (to measure): duration distribution of acted behaviors (labels, lower tail)

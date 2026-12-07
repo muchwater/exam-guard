@@ -19,7 +19,10 @@ from common.profiling import LatencyLog
 from vision.action import FEATURES, ActionRecognizer, pose_features
 from vision.backends import build_runner
 from vision.pose import PoseEstimator
+from vision.seat_init import SeatInit
 from vision.seats import SeatMap
+
+log = logging.getLogger(__name__)
 
 
 class VisionPipeline:
@@ -28,13 +31,26 @@ class VisionPipeline:
         conf, iou, kpt_conf = require(cfg, "vision.pose.conf_thres", "vision.pose.iou_thres", "vision.pose.kpt_conf")
         self.runner = build_runner(cfg)
         self.pose = PoseEstimator(self.runner, float(conf), float(iou), self.lat)
-        self.seats = SeatMap(require(cfg, "vision.seats"), float(kpt_conf))
-        self.action = ActionRecognizer.from_config(cfg) if with_action else None
         self.kpt_conf = float(kpt_conf)
+        self.seat_init: SeatInit | None = None
+        self.seat_init_result: dict | None = None
+        if cfg["vision"].get("seats") == "auto":            # stage 0: seats from the first seconds (vision/seat_init.py)
+            self.seats: SeatMap | None = None
+            self.seat_init = SeatInit(float(require(cfg, "vision.seat_init.seconds")), self.kpt_conf)
+        else:
+            self.seats = SeatMap(require(cfg, "vision.seats"), self.kpt_conf)
+        self.action = ActionRecognizer.from_config(cfg) if with_action else None
 
     def process(self, idx: int, ts: float, img: np.ndarray) -> tuple[PoseFrame, list[BehaviorEvent]]:
         with self.lat.stage("vision.total"):
             persons = self.pose(img)
+            if self.seats is None:
+                seats = self.seat_init.add(ts, persons, (img.shape[1], img.shape[0]))
+                if seats is None:
+                    return PoseFrame(ts, idx, persons), []      # still setting up the seats: no behaviours yet
+                self.seats = SeatMap(seats, self.kpt_conf)
+                self.seat_init_result = self.seat_init.summary(seats)
+                log.info("seats set up from the first %.1f s: %s", self.seat_init.seconds, ", ".join(seats))
             with self.lat.stage("vision.seat"):
                 persons = self.seats.assign(persons)
             events = []

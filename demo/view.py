@@ -88,7 +88,8 @@ class DemoView:
         frame = img.copy()
         hot = {a.seat for a in self.alerts if now - a.ts <= self.hold}
         if pipe.vision is not None:
-            pipe.vision.seats.draw(frame, hot)
+            if pipe.vision.seats is not None:                      # None while stage 0 sets the seats up
+                pipe.vision.seats.draw(frame, hot)
             if pipe.last_pose is not None:
                 draw(frame, pipe.last_pose.persons, self.kpt_conf)
             k = max(1.0, frame.shape[0] / 540)          # text keeps its size on large frames

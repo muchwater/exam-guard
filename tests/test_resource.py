@@ -47,3 +47,34 @@ def test_parse_jobs():
              ev(122, JOB_DONE, "apt-daily.service"), "not json"]
     jobs = parse_jobs(lines)
     assert jobs == [{"unit": "apt-daily.service", "t_start": 100.0, "t_end": 122.0, "cpu_s": 16.7}]
+
+
+def test_qr_offset_fix(tmp_path):
+    """Frames drawn with drifting per-batch offsets are re-referenced to the min-RTT offset."""
+    import csv
+    import json
+    import subprocess
+    import sys
+    run = tmp_path
+    true_off, delay = 120.0, 0.1                       # board - laptop (ms); camera delay (s)
+    batches = [(1000.0 + 5000 * k, true_off + e, r) for k, (e, r) in enumerate([(20, 110), (-5, 52), (15, 100)])]
+    with open(run / "clock_offset_browser.jsonl", "w") as f:
+        for lap, off, rtt in batches:
+            f.write(json.dumps({"laptop_ms": lap, "board_minus_laptop_ms": off, "rtt_ms": rtt, "page": "/clock"}) + "\n")
+    rows = []
+    for i in range(30):
+        lap_draw = 1500.0 + 500 * i                     # laptop time of the draw (ms)
+        k = max(j for j, b in enumerate(batches) if b[0] <= lap_draw)
+        shown = (lap_draw + batches[k][1]) / 1e3          # what the QR says (board estimate, s)
+        ts = (lap_draw + true_off) / 1e3 + delay          # true board time of the frame
+        rows.append({"frame": i, "ts": ts, "shown": shown, "delay_s": ts - shown})
+    with open(run / "camera_delay.csv", "w", newline="") as f:
+        w = csv.DictWriter(f, fieldnames=["frame", "ts", "shown", "delay_s"])
+        w.writeheader()
+        w.writerows(rows)
+    subprocess.run([sys.executable, "-m", "tools.qr_offset_fix", "--run", str(run), "--out", str(run / "fix.json")],
+                   check=True, capture_output=True)
+    res = json.loads((run / "fix.json").read_text())
+    assert res["offset_rtt_ms"] == 52
+    assert abs(res["delay_ms"]["median"] - (delay * 1e3 + 5)) < 0.5     # best offset 5 ms low -> delay 5 ms high
+    assert res["delay_ms"]["max"] - res["delay_ms"]["min"] < 0.5        # the batch-to-batch scatter is gone

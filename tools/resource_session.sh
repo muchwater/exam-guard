@@ -23,7 +23,7 @@ LABEL=$COND; case $COND in a) LABEL=a_idle ;; b) LABEL=b_network ;; c) LABEL=c_v
 COMMIT=$(git rev-parse --short HEAD)$(git diff --quiet HEAD -- . || echo +dirty)
 $P -m tools.resource_monitor record --out "$R/res" --duration "$DUR" --label "$LABEL" --commit "$COMMIT" \
     --proc live=demo.live --proc tcpdump=tcpdump --proc upload_server=capture.upload_server \
-    --proc http_server=http.server --proc tailscaled=tailscaled --note "condition $COND, device ${DEV}, camera ${CAM:-none}, seats ${SEAT}${EG_NOTE:+, $EG_NOTE}" \
+    --proc http_server=http.server --proc trial_server=tools.trial_server --proc tailscaled=tailscaled --note "condition $COND, device ${DEV}, camera ${CAM:-none}, seats ${SEAT}${EG_NOTE:+, $EG_NOTE}" \
     > "$R/monitor.log" 2>&1 &
 MON=$!
 trap 'kill -TERM $MON 2>/dev/null || true' EXIT
@@ -32,8 +32,8 @@ case $COND in
     wait $MON ;;
   b|d)
     ( wait_for() { while kill -0 "$1" 2>/dev/null; do sleep 1; done; }; wait_for $MON; touch "$R/STOP" ) &
-    if [ "$COND" = d ]; then export EG_VIDEO_CFG="$CAM configs/b2_derived.yaml $SEAT"; fi
-    bash tools/remote_session.sh "$NAME" auto "$DEV" 127.0.0.1:8765 $((${DUR%.*} + 120))
+    if [ "$COND" = d ]; then export EG_VIDEO_CFG="$CAM configs/b2_derived.yaml $SEAT ${EG_EXTRA_CFG:-}"; fi
+    bash tools/remote_session.sh "$NAME" "${EG_UPLOAD_PATH:-auto}" "$DEV" 127.0.0.1:8765 $((${DUR%.*} + 120))
     wait $MON || true ;;
   c)
     # shellcheck disable=SC2086

@@ -1,0 +1,9 @@
+# Provisional fusion window for the alert-delay trials only (docs/resource_use.md section 2); the deployed pre_s and
+# post_s come from the lags those trials measure (tools/alert_latency.py lag_pre / lag_post).
+# Why a provisional value is enough here: fusion emits an alert when the second event of a matching pair arrives
+# (fusion/time_window.py add_net / add_behavior), so the window decides only whether a pair alerts, not when; the
+# alert delay is the same for any window that covers the pair. The lags are computed from the detected events
+# (behavior_detect.csv, net_detect.csv), independently of the window.
+fusion:
+  pre_s: 10.0    # source: tools/alert_latency.py --max-pair-gap 10 s (pairing tolerance); trials are 25 s apart
+  post_s: 10.0   #   (tools/trial_server.py PERIOD_S), more than twice this, so no cue matches another trial's upload

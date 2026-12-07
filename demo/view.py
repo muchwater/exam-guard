@@ -155,8 +155,9 @@ class DemoView:
         active = v.action.seg.active() if v.action is not None else {}
         for p in persons:
             x1, y1, x2, y2 = (int(c) for c in p.bbox)
-            if p.seat in hot:
-                col, state = RED, "ALERT"
+            ident = p.seat in scores and scores[p.seat].identified
+            if p.seat in hot or ident:
+                col, state = RED, ("ALERT" if p.seat in hot else "IDENTIFIED")
             elif p.seat in active:
                 col, state = ORANGE, active[p.seat]
             else:
@@ -213,6 +214,7 @@ class DemoView:
         y = max(y, 330) + 30
         title = "SUSPICION SCORE  -log10 p (adjusted)"
         _label(panel, title, (14, y), 0.5, (255, 255, 0), 1)
+        bars_top = y + 8
         ranking = self._ranking(pipe, now)
         thr = _score(self.alpha) if self.alpha else None
         top = max([_score(s.p_adj) for s in ranking] + [thr or 0, 2.0])
@@ -227,7 +229,7 @@ class DemoView:
             _label(panel, f"{s.matches}/{s.uploads}  p={s.p_value:.1g}", (x0 + bw + 8, y - 1), 0.38, WHITE)
         if thr and ranking:
             xt = x0 + int(bw * thr / top)
-            cv2.line(panel, (xt, y - 24 * min(6, len(ranking)) - 16), (xt, y + 4), (255, 255, 255), 1, cv2.LINE_AA)
+            cv2.line(panel, (xt, bars_top), (xt, y + 4), (255, 255, 255), 1, cv2.LINE_AA)
             _label(panel, f"alpha {self.alpha:g}", (xt - 30, y + 18), 0.35, GREY)
             ident = [s.seat for s in ranking if s.identified]
             if ident:

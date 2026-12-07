@@ -14,6 +14,7 @@ from __future__ import annotations
 import argparse
 import csv
 import glob
+import os
 import time
 from pathlib import Path
 from typing import Iterator, Optional
@@ -37,11 +38,14 @@ class LiveCamera:
         self.cap = _open(source)
         if not self.cap.isOpened():
             raise RuntimeError(f"cannot open camera {source!r}")
-        if width:
+        self.gst = isinstance(source, str) and "!" in source
+        # A GStreamer pipeline fixes the mode in its caps; cap.set() on it would restart the pipeline, so width,
+        # height and fps stay as the config's record of that mode.
+        if width and not self.gst:
             self.cap.set(cv2.CAP_PROP_FRAME_WIDTH, width)
-        if height:
+        if height and not self.gst:
             self.cap.set(cv2.CAP_PROP_FRAME_HEIGHT, height)
-        if fps:
+        if fps and not self.gst:
             self.cap.set(cv2.CAP_PROP_FPS, fps)
         self.delay = pipeline_delay_s
         self.idx = 0
@@ -59,7 +63,24 @@ class LiveCamera:
             yield r
 
     def close(self) -> None:
-        self.cap.release()
+        # The Qualcomm camera source (qtiqmmfsrc, RUBIK Pi 3) closes fd 1 when its pipeline is released (checked
+        # 2026-12-07: /proc/self/fd/1 gone after release, the next open() got fd 1, so later prints went into that
+        # file). Keep copies of stdout/stderr across the release and put them back.
+        saved = {fd: os.dup(fd) for fd in (1, 2) if _fd_open(fd)}
+        try:
+            self.cap.release()
+        finally:
+            for fd, copy in saved.items():
+                os.dup2(copy, fd)
+                os.close(copy)
+
+
+def _fd_open(fd: int) -> bool:
+    try:
+        os.fstat(fd)
+        return True
+    except OSError:
+        return False
 
 
 class VideoFileSource:

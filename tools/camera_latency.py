@@ -4,7 +4,7 @@
    the same number in digits.
        python -m tools.camera_latency show [--size 900]
 2. Board: record through the real pipeline (demo.live with the camera: video.mp4 + video.frames.csv, the timestamps
-   fusion uses) or the camera alone (python -m vision.record), at least 300 frames (10 s at 30 fps).
+   fusion uses) or the camera alone (python -m vision.record), at least 300 frames (21 s at 14.37 fps).
 3. If the display host is not the board, measure its clock against the board (tools/clock_offset.py:
    board `serve`, display host `probe`) and pass display clock - board clock as --offset.
        python -m tools.camera_latency analyze --video <run>/video.mp4 [--offset <s>] --out camera_delay.json
@@ -26,7 +26,7 @@ import cv2
 import numpy as np
 
 PREFIX = "EG"
-MIN_FRAMES = 300     # source: measurement instruction (300 frames = 10 s at 30 fps)
+MIN_FRAMES = 300     # source: measurement instruction (300 frames = 21 s at the camera's 14.37 fps)
 
 
 def show(size: int) -> None:

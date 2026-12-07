@@ -14,12 +14,15 @@
 |---|---|---|
 | (a) 대기 | OS만. exam-guard 프로세스 없음. 동글은 managed, wlan0은 AP에 붙어 있음 | `bash tools/resource_session.sh a <이름> 4800` |
 | (b) network만 | `demo.live --monitor --no-video` + 시험용 업로드 서버 | `bash tools/resource_session.sh b <이름> 4800 configs/site_spark3.yaml` |
-| (c) vision만 | `demo.live --no-net` + 카메라 + B2 규칙 | `bash tools/resource_session.sh c <이름> 4800 - configs/camera_1080p30.yaml` |
-| (d) network + vision | (b) + 카메라 + B2 규칙 | `bash tools/resource_session.sh d <이름> 4800 configs/site_spark3.yaml configs/camera_1080p30.yaml` |
+| (c) vision만 | `demo.live --no-net` + 카메라 + B2 규칙 | `bash tools/resource_session.sh c <이름> 4800 - configs/camera_imx708_1080p.yaml` |
+| (d) network + vision | (b) + 카메라 + B2 규칙 | `bash tools/resource_session.sh d <이름> 4800 configs/site_spark3.yaml configs/camera_imx708_1080p.yaml` |
 
 - **길이 80분(4800 s):** 수능 1교시(국어) 시험 시간이다(한국교육과정평가원). 그보다 먼저 온도가 정체되면 그 시각도 함께 보고한다(아래 "온도 정체").
 - **고정한 것:**
-  - 카메라 1080p 30 fps(`configs/camera_1080p30.yaml`).
+  - 카메라: RUBIK Pi 3 CSI 카메라(Camera Module 3, IMX708), 1920×1080, 14.37 fps(`configs/camera_imx708_1080p.yaml`).
+    - 처음 지시는 1080p 30 fps였다. 이 보드의 IMX708 드라이버는 1080p에서 14/1까지만 받는다(15/1, 30/1 거부, 2026-12-07 확인).
+    - 사용자와 14 fps로 정했다(2026-12-07). B2는 1.0초 이상 이어지는 동작이고, 규칙은 10 Hz 자세로 맞췄다. vision 처리도 약 21 fps라 30 fps를 다 쓰지 못한다.
+    - `frc-mode=capture-request`로 센서 속도(14.37 fps)를 그대로 받는다. 기본값(frame-skip)은 약 2.9초마다 한 프레임을 버려 139 ms 간격을 만든다. 그러면 B2의 `max_gap_s`(113 ms)를 넘어 B2 상태가 끊긴다.
   - AP 채널 10.
   - 업로드 계획 `calib` seed 7을 6번 이어 붙인 것. 보정에 쓰지 않은 seed다.
   - B2 설정 `configs/b2_derived.yaml`.

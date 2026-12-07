@@ -1,0 +1,16 @@
+# Camera mode for every camera measurement (docs/resource_use.md): the RUBIK Pi 3 CSI camera (Raspberry Pi Camera
+# Module 3, IMX708, slot 0) through the Qualcomm camera source. The source string is the mode; width/height/fps
+# below record it (LiveCamera does not apply them to a GStreamer source: cap.set would restart the pipeline).
+vision:
+  camera:
+    # frc-mode=capture-request: the default frame-skip drops one frame every ~2.9 s to turn the sensor's 14.37 fps
+    #   into the requested 14 fps, leaving 139 ms gaps > vision.action.max_gap_s (0.113 s), which split B2 states;
+    #   with capture-request 0 gaps > 113 ms in 174 frames (2026-12-07, capture PTS).
+    # qtivtransform: NV12 -> BGR in the hardware converter instead of CPU videoconvert (same frame timing measured).
+    # appsink drop=true max-buffers=1: the loop always gets the newest frame; no stale buffers when it is slow.
+    source: "qtiqmmfsrc name=camsrc frc-mode=capture-request ! video/x-raw,format=NV12,width=1920,height=1080,framerate=14/1 ! qtivtransform ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false"
+    width: 1920    # source: measurement instruction 2026-12-06 (1080p)
+    height: 1080   # source: same
+    fps: 14.37     # source: measured 2026-12-07, capture PTS interval 69.6 ms. The IMX708 driver on this board
+                   #   accepts at most 14/1 at 1080p (15/1 and 30/1 refused); the user agreed on 2026-12-07 that pose
+                   #   needs no more (B2 needs >= 1.0 s of motion; the rule was fitted on 10 Hz poses)

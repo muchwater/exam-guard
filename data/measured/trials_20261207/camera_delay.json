@@ -1,0 +1,18 @@
+{
+ "video": "data/runs/res_qr_trials/video.mp4 (not committed)",
+ "offset_display_minus_board_s": 0.0,
+ "offset_source": "QR shows board time: browser offset from /time probes (min-RTT probe; error <= rtt/2, rtt median 101 ms)",
+ "frames": 1951,
+ "decoded": 4,
+ "min_frames": 300,
+ "enough": false,
+ "delay_ms": {
+  "median": 170.04,
+  "p90": 196.08,
+  "p99": 204.65,
+  "max": 205.61,
+  "min": 166.15,
+  "mean": 177.96
+ },
+ "note": "upper bound: includes the display's render -> light lag"
+}

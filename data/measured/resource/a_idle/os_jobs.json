@@ -1,0 +1,110 @@
+[
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796535010.508313,
+  "t_end": 1796535010.529231,
+  "cpu_s": null
+ },
+ {
+  "unit": "fwupd-refresh.service",
+  "t_start": 1796535255.256665,
+  "t_end": 1796535255.363294,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796535610.506655,
+  "t_end": 1796535610.534573,
+  "cpu_s": null
+ },
+ {
+  "unit": "apt-daily.service",
+  "t_start": 1796535730.533182,
+  "t_end": 1796535752.634151,
+  "cpu_s": 16.701
+ },
+ {
+  "unit": "apt-news.service",
+  "t_start": 1796535731.647908,
+  "t_end": 1796535739.244806,
+  "cpu_s": null
+ },
+ {
+  "unit": "esm-cache.service",
+  "t_start": 1796535731.684246,
+  "t_end": 1796535739.774199,
+  "cpu_s": null
+ },
+ {
+  "unit": "packagekit.service",
+  "t_start": 1796535739.559959,
+  "t_end": 1796535739.609852,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796536210.506267,
+  "t_end": 1796536210.530225,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796536805.251107,
+  "t_end": 1796536805.291156,
+  "cpu_s": null
+ },
+ {
+  "unit": "apt-daily-upgrade.service",
+  "t_start": 1796536870.533113,
+  "t_end": 1796536877.257319,
+  "cpu_s": 6.64
+ },
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796537121.811957,
+  "t_end": 1796537121.825131,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796537166.794406,
+  "t_end": 1796537166.804618,
+  "cpu_s": null
+ },
+ {
+  "unit": "fwupd-refresh.service",
+  "t_start": 1796537225.255843,
+  "t_end": 1796537225.376074,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796537410.502436,
+  "t_end": 1796537410.539642,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796538010.503746,
+  "t_end": 1796538010.540937,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796538280.313335,
+  "t_end": 1796538280.324871,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796538610.505289,
+  "t_end": 1796538610.527692,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796539202.594448,
+  "t_end": 1796539202.616632,
+  "cpu_s": null
+ }
+]

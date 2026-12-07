@@ -1,0 +1,19 @@
+{
+ "config": [
+  "configs/site_rubik.yaml",
+  "configs/real_dongle_v1_derived.yaml",
+  "configs/rubik_live.yaml",
+  "configs/camera_imx708_1080p.yaml",
+  "configs/b2_derived.yaml",
+  "configs/seat_kaist_desk.yaml"
+ ],
+ "network": null,
+ "net_events": 0,
+ "alerts": 0,
+ "detection_delay_s": {
+  "n": 0,
+  "median": null,
+  "max": null,
+  "note": "host time the event was emitted - burst end (incl. burst_gap_s)"
+ }
+}

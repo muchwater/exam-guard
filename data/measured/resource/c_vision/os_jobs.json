@@ -1,0 +1,20 @@
+[
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796629205.660531,
+  "t_end": 1796629205.686705,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796629513.463507,
+  "t_end": 1796629513.470278,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796629805.67497,
+  "t_end": 1796629805.697416,
+  "cpu_s": null
+ }
+]

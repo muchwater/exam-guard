@@ -192,10 +192,16 @@ python -m replay.run --pcap data/runs/demo_b2/net.pcap --video data/runs/demo_b2
   - 정확도(CPU fp32 대비): 키포인트 오차 중앙값 0.39%, head_drop 편향 −0.016.
   - w8a8은 출력 양자화 때문에 사람을 하나도 검출하지 못했다.
   - B1 임계값은 NPU 백엔드로 다시 측정한다.
-- 보드 자원 사용량(`docs/resource_use.md`):
-  - (a) 대기 80분: CPU 평균 0.9%, SoC 46.1 °C, throttling 없음.
+- 보드 자원 사용량과 지연(`docs/resource_use.md`):
+  - 대기 80분: CPU 0.9%, 46 °C.
+  - network만 68분: CPU 1.5%, 47 °C, 52분에 정체.
+  - vision만 15분: CPU 25.6%(demo.live core 1.24개), `vision.total` 40 ms, 66.5 °C(최대 73.5 °C).
+  - 세 조건 모두 throttling은 없었다.
+  - 카메라: Camera Module 3(IMX708), 1080p 14.37 fps.
+  - B2 시도 20회 중 12회 감지(신호 밖 2건). 판정 지연은 163 ms다.
+  - alert 지연은 구성 요소 실측값으로 계산하면 0.17–0.38초다.
+  - network + vision(d)은 못 쟀다. 아이폰 핫스팟(802.11ax)의 BlockAck를 동글이 받지 못했다.
   - 전력은 보드에서 읽을 수 없다. 외부 USB-C PD 측정기가 필요하다.
-  - (b) network만은 66–68분 사이에 보드가 응답을 멈춰 다시 잰다.
 - 보드 측정(카메라 지연, 좌석)은 아직 하지 않았다. `python -m tools.list_tbd`로 남은 항목을 본다.
 
 ## 한계

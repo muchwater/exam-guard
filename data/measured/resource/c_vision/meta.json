@@ -1,0 +1,384 @@
+{
+ "label": "c_vision",
+ "start": 1796628982.8540998,
+ "interval_s": 1.0,
+ "duration_s": 900.0,
+ "kernel": "6.8.0-1089-qcom",
+ "host": "ubuntu",
+ "ncpu": 8,
+ "policies": [
+  {
+   "policy": "policy0",
+   "cpus": "0 1 2 3",
+   "governor": "schedutil",
+   "cpuinfo_min_mhz": 300.0,
+   "cpuinfo_max_mhz": 1958.4
+  },
+  {
+   "policy": "policy4",
+   "cpus": "4 5 6",
+   "governor": "schedutil",
+   "cpuinfo_min_mhz": 691.2,
+   "cpuinfo_max_mhz": 2400.0
+  },
+  {
+   "policy": "policy7",
+   "cpus": "7",
+   "governor": "schedutil",
+   "cpuinfo_min_mhz": 806.4,
+   "cpuinfo_max_mhz": 2707.2
+  }
+ ],
+ "zones": {
+  "cpu0": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    },
+    {
+     "type": "active",
+     "temp_c": 65.0
+    },
+    {
+     "type": "active",
+     "temp_c": 80.0
+    },
+    {
+     "type": "active",
+     "temp_c": 90.0
+    }
+   ]
+  },
+  "cpu1": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu2": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu3": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpuss0": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpuss1": {
+   "trips": [
+    {
+     "type": "hot",
+     "temp_c": 125.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu4": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu5": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu6": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu7": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu8": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu9": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu10": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  },
+  "cpu11": {
+   "trips": [
+    {
+     "type": "passive",
+     "temp_c": 125.0
+    },
+    {
+     "type": "passive",
+     "temp_c": 110.0
+    },
+    {
+     "type": "critical",
+     "temp_c": 118.0
+    }
+   ]
+  }
+ },
+ "soc_temp_zones": [
+  "cpu0",
+  "cpu1",
+  "cpu2",
+  "cpu3",
+  "cpuss0",
+  "cpuss1",
+  "cpu4",
+  "cpu5",
+  "cpu6",
+  "cpu7",
+  "cpu8",
+  "cpu9",
+  "cpu10",
+  "cpu11"
+ ],
+ "cooling": [
+  {
+   "type": "idle-cpu0",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu1",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu2",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu3",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu4",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu5",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu6",
+   "max_state": "100"
+  },
+  {
+   "type": "idle-cpu7",
+   "max_state": "100"
+  },
+  {
+   "type": "cpufreq-cpu0",
+   "max_state": "9"
+  },
+  {
+   "type": "cpufreq-cpu4",
+   "max_state": "9"
+  },
+  {
+   "type": "cpufreq-cpu7",
+   "max_state": "10"
+  },
+  {
+   "type": "pwm-fan",
+   "max_state": "0"
+  },
+  {
+   "type": "cdsp:cdsp_sw",
+   "max_state": "7"
+  },
+  {
+   "type": "devfreq-3d00000.qcom,kgsl-3d0",
+   "max_state": "5"
+  },
+  {
+   "type": "qcom-battmgr-dcin",
+   "max_state": "4"
+  }
+ ],
+ "procs": {
+  "live": "demo.live",
+  "tcpdump": "tcpdump",
+  "upload_server": "capture.upload_server",
+  "http_server": "http.server",
+  "trial_server": "tools.trial_server",
+  "tailscaled": "tailscaled"
+ },
+ "commit": "082f53f",
+ "note": "condition c, device -, camera configs/camera_imx708_1080p.yaml, seats configs/seat_kaist_desk.yaml, KAIST desk, camera fixed; the team member left, so the seat is probably empty",
+ "ps_at_start": [
+  "    PID COMMAND         %CPU   RSS COMMAND",
+  "  18163 python           100 45084 .venv/bin/python -m demo.live --run data/runs/res_c_vision2 --config configs/site_rubik.yaml --config configs/real_dongle_v1_derived.yaml --config configs/rubik_live.yaml --config configs/camera_imx708_1080p.yaml --config configs/b2_derived.yaml --config configs/seat_kaist_desk.yaml --no-net --no-show --web 127.0.0.1:8765 --duration 900",
+  "  18162 python          75.0 12892 .venv/bin/python -m tools.resource_monitor record --out data/runs/res_c_vision2/res --duration 900 --label c_vision --commit 082f53f --proc live=demo.live --proc tcpdump=tcpdump --proc upload_server=capture.upload_server --proc http_server=http.server --proc trial_server=tools.trial_server --proc tailscaled=tailscaled --note condition c, device -, camera configs/camera_imx708_1080p.yaml, seats configs/seat_kaist_desk.yaml, KAIST desk, camera fixed; the team member left, so the seat is probably empty",
+  "  18014 systemd         40.3 12496 /usr/lib/systemd/systemd --user",
+  "  18028 wireplumber     29.0 14820 /usr/bin/wireplumber",
+  "   6111 cam-server      19.7 668508 /usr/bin/cam-server",
+  "  18026 pipewire         9.5 11492 /usr/bin/pipewire",
+  "  18029 pipewire-pulse   8.0  9864 /usr/bin/pipewire-pulse",
+  "  18033 dbus-daemon      3.3  4352 /usr/bin/dbus-daemon --session --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only",
+  "  18027 pipewire         3.1  5172 /usr/bin/pipewire -c filter-chain.conf",
+  "    658 systemd-journal  2.7 57240 /usr/lib/systemd/systemd-journald",
+  "  18009 sshd             2.5  9024 sshd: ubuntu [priv]",
+  "   1576 sugov:0          1.9     0 [sugov:0]",
+  "   1514 rsyslogd         1.4  5756 /usr/sbin/rsyslogd -n -iNONE",
+  "   1798 tailscaled       1.2 46064 /usr/sbin/tailscaled --state=/var/lib/tailscale/tailscaled.state --socket=/run/tailscale/tailscaled.sock --port=41641",
+  "    417 irq/157-9091000  0.4     0 [irq/157-9091000.pmu]",
+  "      1 systemd          0.4 15240 /sbin/init",
+  "  11178 kworker/u17:1-b  0.3     0 [kworker/u17:1-brcmf_wq/mmc1:0001:1]",
+  "    420 irq/160-90b6400  0.3     0 [irq/160-90b6400.pmu]",
+  "  13371 kworker/u17:2-b  0.2     0 [kworker/u17:2-brcmf_wq/mmc1:0001:1]",
+  "   6973 kworker/u16:4-e  0.2     0 [kworker/u16:4-events_power_efficient]",
+  "  16894 kworker/0:2-eve  0.2     0 [kworker/0:2-events]",
+  "  17680 kworker/0:0-eve  0.2     0 [kworker/0:0-events]",
+  "  13381 kworker/0:3-cgr  0.2     0 [kworker/0:3-cgroup_free]",
+  "   1456 dbus-daemon      0.2  5240 @dbus-daemon --system --address=systemd: --nofork --nopidfile --systemd-activation --syslog-only",
+  "     17 rcu_preempt      0.2     0 [rcu_preempt]",
+  "   1584 sugov:7          0.1     0 [sugov:7]",
+  "   3446 fwupd            0.1 55944 /usr/libexec/fwupd/fwupd",
+  "  15410 kworker/u16:1-e  0.1     0 [kworker/u16:1-events_unbound]",
+  "   1579 sugov:4          0.1     0 [sugov:4]"
+ ],
+ "end": 1796629882.906816,
+ "samples": 900
+}

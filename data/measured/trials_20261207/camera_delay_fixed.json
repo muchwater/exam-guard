@@ -1,0 +1,25 @@
+{
+ "frames_decoded": 4,
+ "offset_used_ms": 105.29248046875,
+ "offset_rtt_ms": 52,
+ "offset_error_bound_ms": 26.0,
+ "offset_batches": 22,
+ "offset_batch_spread_ms": 36.535400390625,
+ "delay_as_drawn_ms": {
+  "median": 170.0,
+  "p90": 196.1,
+  "p99": 204.7,
+  "max": 205.6,
+  "min": 166.2,
+  "mean": 178.0
+ },
+ "delay_ms": {
+  "median": 199.5,
+  "p90": 208.3,
+  "p99": 208.6,
+  "max": 208.6,
+  "min": 169.3,
+  "mean": 194.3
+ },
+ "note": "delay = frame timestamp (board, after the read) - time shown; includes the display's render->light lag (one refresh at 60 Hz = 16.7 ms plus panel response), so an upper bound on the camera delay"
+}

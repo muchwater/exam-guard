@@ -1,0 +1,338 @@
+[
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796540771.129221,
+  "t_end": 1796540771.139937,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796541010.509939,
+  "t_end": 1796541010.544234,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796541605.259321,
+  "t_end": 1796541605.28541,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796541880.307244,
+  "t_end": 1796541880.317905,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796542210.505259,
+  "t_end": 1796542210.530157,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796542805.260317,
+  "t_end": 1796542805.317276,
+  "cpu_s": null
+ },
+ {
+  "unit": "man-db.service",
+  "t_start": 1796542805.31539,
+  "t_end": 1796542805.939863,
+  "cpu_s": null
+ },
+ {
+  "unit": "fwupd-refresh.service",
+  "t_start": 1796542870.50814,
+  "t_end": 1796542870.62204,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796542981.667472,
+  "t_end": 1796542981.679819,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796543410.506373,
+  "t_end": 1796543410.531082,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat-collect.service",
+  "t_start": 1796544010.505299,
+  "t_end": 1796544010.5268,
+  "cpu_s": null
+ },
+ {
+  "unit": "modprobe@dm_mod.service",
+  "t_start": 1796544436.497706,
+  "t_end": 1796544436.537303,
+  "cpu_s": null
+ },
+ {
+  "unit": "modprobe@efi_pstore.service",
+  "t_start": 1796544436.510229,
+  "t_end": 1796544436.550504,
+  "cpu_s": null
+ },
+ {
+  "unit": "modprobe@loop.service",
+  "t_start": 1796544436.524158,
+  "t_end": 1796544436.564427,
+  "cpu_s": null
+ },
+ {
+  "unit": "cloud-init.service",
+  "t_start": 1796544437.261846,
+  "t_end": 1796544437.902319,
+  "cpu_s": null
+ },
+ {
+  "unit": "adsprpcd.service",
+  "t_start": 1796544438.21641,
+  "t_end": 1796544438.877713,
+  "cpu_s": null
+ },
+ {
+  "unit": "alsa-restore.service",
+  "t_start": 1796544438.235452,
+  "t_end": 1796544438.576037,
+  "cpu_s": null
+ },
+ {
+  "unit": "bluetooth.service",
+  "t_start": 1796544438.260853,
+  "t_end": 1796544438.705027,
+  "cpu_s": null
+ },
+ {
+  "unit": "cam-server.service",
+  "t_start": 1796544438.271376,
+  "t_end": 1796544438.670762,
+  "cpu_s": null
+ },
+ {
+  "unit": "cdsprpcd.service",
+  "t_start": 1796544438.282053,
+  "t_end": 1796544438.936394,
+  "cpu_s": null
+ },
+ {
+  "unit": "dbus.service",
+  "t_start": 1796544438.292189,
+  "t_end": 1796544438.53618,
+  "cpu_s": null
+ },
+ {
+  "unit": "e2scrub_reap.service",
+  "t_start": 1796544438.317294,
+  "t_end": 1796544438.555809,
+  "cpu_s": null
+ },
+ {
+  "unit": "grub-common.service",
+  "t_start": 1796544438.33205,
+  "t_end": 1796544438.682041,
+  "cpu_s": null
+ },
+ {
+  "unit": "persist-property-vault.service",
+  "t_start": 1796544438.363773,
+  "t_end": 1796544438.606454,
+  "cpu_s": null
+ },
+ {
+  "unit": "polkit.service",
+  "t_start": 1796544438.380135,
+  "t_end": 1796544438.831044,
+  "cpu_s": null
+ },
+ {
+  "unit": "rsyslog.service",
+  "t_start": 1796544438.422142,
+  "t_end": 1796544438.696842,
+  "cpu_s": null
+ },
+ {
+  "unit": "snapd.seeded.service",
+  "t_start": 1796544438.444634,
+  "t_end": 1796544439.223467,
+  "cpu_s": null
+ },
+ {
+  "unit": "snapd.service",
+  "t_start": 1796544438.45952,
+  "t_end": 1796544439.136013,
+  "cpu_s": null
+ },
+ {
+  "unit": "sscrpcd.service",
+  "t_start": 1796544438.469222,
+  "t_end": 1796544438.955502,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysfsutils.service",
+  "t_start": 1796544438.48981,
+  "t_end": 1796544438.719759,
+  "cpu_s": null
+ },
+ {
+  "unit": "sysstat.service",
+  "t_start": 1796544438.499217,
+  "t_end": 1796544438.631727,
+  "cpu_s": null
+ },
+ {
+  "unit": "systemd-logind.service",
+  "t_start": 1796544438.51398,
+  "t_end": 1796544438.585518,
+  "cpu_s": null
+ },
+ {
+  "unit": "udisks2.service",
+  "t_start": 1796544438.528225,
+  "t_end": 1796544439.015278,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager.service",
+  "t_start": 1796544438.768665,
+  "t_end": 1796544440.606708,
+  "cpu_s": null
+ },
+ {
+  "unit": "grub-initrd-fallback.service",
+  "t_start": 1796544438.792524,
+  "t_end": 1796544438.855928,
+  "cpu_s": null
+ },
+ {
+  "unit": "systemd-hostnamed.service",
+  "t_start": 1796544438.804804,
+  "t_end": 1796544438.899046,
+  "cpu_s": null
+ },
+ {
+  "unit": "wpa_supplicant.service",
+  "t_start": 1796544438.815207,
+  "t_end": 1796544438.887632,
+  "cpu_s": null
+ },
+ {
+  "unit": "ModemManager.service",
+  "t_start": 1796544438.844243,
+  "t_end": 1796544438.991298,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796544439.005428,
+  "t_end": 1796544439.033499,
+  "cpu_s": null
+ },
+ {
+  "unit": "systemd-timedated.service",
+  "t_start": 1796544439.161693,
+  "t_end": 1796544439.20183,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager-wait-online.service",
+  "t_start": 1796544440.637312,
+  "t_end": 1796544446.51069,
+  "cpu_s": null
+ },
+ {
+  "unit": "oem-tangshan-rubikpi-boot.service",
+  "t_start": 1796544440.653949,
+  "t_end": 1796544443.697973,
+  "cpu_s": null
+ },
+ {
+  "unit": "tailscaled.service",
+  "t_start": 1796544440.681049,
+  "t_end": 1796544440.995798,
+  "cpu_s": null
+ },
+ {
+  "unit": "wifi-regdom.service",
+  "t_start": 1796544440.705864,
+  "t_end": 1796544440.740412,
+  "cpu_s": null
+ },
+ {
+  "unit": "cloud-config.service",
+  "t_start": 1796544446.54572,
+  "t_end": 1796544447.064582,
+  "cpu_s": null
+ },
+ {
+  "unit": "apport.service",
+  "t_start": 1796544446.559276,
+  "t_end": 1796544446.794224,
+  "cpu_s": null
+ },
+ {
+  "unit": "systemd-user-sessions.service",
+  "t_start": 1796544446.585471,
+  "t_end": 1796544446.59777,
+  "cpu_s": null
+ },
+ {
+  "unit": "plymouth-quit-wait.service",
+  "t_start": 1796544446.620026,
+  "t_end": 1796544446.63572,
+  "cpu_s": null
+ },
+ {
+  "unit": "plymouth-quit.service",
+  "t_start": 1796544446.62612,
+  "t_end": 1796544446.659899,
+  "cpu_s": null
+ },
+ {
+  "unit": "setvtrgb.service",
+  "t_start": 1796544446.64956,
+  "t_end": 1796544446.66209,
+  "cpu_s": null
+ },
+ {
+  "unit": "user-runtime-dir@1000.service",
+  "t_start": 1796544446.753117,
+  "t_end": 1796544446.78983,
+  "cpu_s": null
+ },
+ {
+  "unit": "systemd-update-utmp-runlevel.service",
+  "t_start": 1796544446.813465,
+  "t_end": 1796544446.821657,
+  "cpu_s": null
+ },
+ {
+  "unit": "user@1000.service",
+  "t_start": 1796544446.814805,
+  "t_end": 1796544458.92506,
+  "cpu_s": 1.707
+ },
+ {
+  "unit": "cloud-final.service",
+  "t_start": 1796544447.076596,
+  "t_end": 1796544447.609649,
+  "cpu_s": null
+ },
+ {
+  "unit": "rtkit-daemon.service",
+  "t_start": 1796544447.494385,
+  "t_end": 1796544447.529865,
+  "cpu_s": null
+ },
+ {
+  "unit": "NetworkManager-dispatcher.service",
+  "t_start": 1796544452.457087,
+  "t_end": 1796544452.469524,
+  "cpu_s": null
+ }
+]

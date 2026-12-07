@@ -140,6 +140,30 @@ python -m replay.run --pcap data/runs/demo_b2/net.pcap --video data/runs/demo_b2
   - alert 2: 누르기 두 장면, 좌석 S1
 - B2 규칙은 `configs/b2_derived.yaml` 그대로다. 데모 전용 값은 fusion pre/post 0과 카메라 지연 0뿐이다.
 
+### 시험장 5명 영상 + 실측 업로드 패킷으로 end-to-end 데모 (발표용, 2026-12-07)
+```bash
+python -m tools.make_exam_demo --video data/raw/exam_room/exam_room_5people.mp4 --out data/runs/demo_exam \
+    --real-session data/runs/live_hd4 --upload-at 14.5 --upload-at 21.5 --upload-at 35.5 --upload-at 46.0
+python -m replay.run --pcap data/runs/demo_exam/net.pcap --video data/runs/demo_exam/video.mp4 \
+    --out data/runs/demo_exam/replay --config configs/real_dongle_v1_derived.yaml --config configs/b2_derived.yaml \
+    --config data/runs/demo_exam/session.yaml --render
+```
+- 영상: 팀원이 연기한 시험장 장면이다. 5명, 60초, 1620×1080 30 fps이고 git에 넣지 않는다.
+  - 앞줄 가운데 사람(S2)이 안경다리를 4번 만진다(약 14.5, 21.5, 35.5, 46초).
+  - 다른 사람들도 얼굴이나 머리를 만진다.
+- **0단계: 좌석 자동 설정(`vision.seats: auto`, `vision/seat_init.py`).**
+  - 처음 1초 동안 잡힌 사람 수의 최빈값을 K로 둔다.
+  - 어깨 기준점의 k-medians로 좌석 중심을 잡고, 그 Voronoi 영역을 좌석으로 쓴다. 여유 폭 같은 조정 상수는 없다.
+  - 결과는 `replay/seat_init.json`에 남는다.
+- 패킷: S2가 만질 때마다 보드 동글 라이브 세션(`live_hd4`)의 실측 업로드 버스트를 하나씩 붙였다. 시각만 옮겼고, MAC은 가짜 주소다.
+  - 업로드 시각은 영상 프레임을 보고 정했다. 감지기 출력에서 가져오면 결과가 순환 논리가 된다.
+- 결과(PC, ONNX 자세):
+  - 업로드 event 4/4, B2 event 16건(S1 9, S2 4, S4 2, S5 1).
+  - alert 5건: S2 4건, 첫 업로드에 우연히 겹친 S5 1건.
+  - **좌석 점수:** S2 4/4, p = 3.7×10⁻⁴(좌석 수와 반복 확인으로 보정한 Bonferroni 0.037)로 1위다. 다음은 S5 1/4(p = 0.12), 나머지는 0/4다.
+  - 한 번의 alert만으로는 S2와 S5를 가르지 못하지만, 업로드가 반복되면 점수가 한 사람으로 모인다.
+- 데모 전용 값: fusion pre/post 0, 카메라 지연 0, 유의수준 α = 0.05(화면에 "특정"으로 표시하는 데만 쓴다).
+
 `session.yaml`에는 데모 전용 값(fusion pre/post 0, min_duration 0)이 들어 있다. 실측값이 아니므로 파일 안에 그렇게 표시해 두었다. ExamCheat 영상을 보여 줄 때는 CC BY-SA 4.0 출처를 함께 표기한다.
 
 각 모듈은 단독 실행할 수 있다. 수치가 `TBD`인 파라미터가 필요한 경로는 `TBDError`로 멈추고 어떤 key인지 알려 준다(임의 값으로 돌지 않음).

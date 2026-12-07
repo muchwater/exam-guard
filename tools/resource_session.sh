@@ -36,12 +36,19 @@ case $COND in
     bash tools/remote_session.sh "$NAME" "${EG_UPLOAD_PATH:-auto}" "$DEV" 127.0.0.1:8765 $((${DUR%.*} + 120))
     wait $MON || true ;;
   c)
+    if [ -n "${EG_TRIAL_IMAGES:-}" ]; then   # trial pages (QR clock, B2 cues) on the tailnet during the vision run
+      $P -m tools.trial_server --run "$R" --host "$(tailscale ip -4 | head -1)" --images "$EG_TRIAL_IMAGES" \
+          > "$R/trial_server.log" 2>&1 &
+      TRIAL=$!
+      trap 'kill -TERM $MON $TRIAL 2>/dev/null || true' EXIT
+    fi
     # shellcheck disable=SC2086
     $P -m demo.live --run "$R" --config configs/site_rubik.yaml --config configs/real_dongle_v1_derived.yaml \
         --config configs/rubik_live.yaml --config "$CAM" --config configs/b2_derived.yaml --config "$SEAT" \
         --no-net --no-show --web 127.0.0.1:8765 --duration "$DUR" > "$R/live.log" 2>&1 \
         || { echo "failed: demo.live exited $? (see $R/live.log)"; kill -TERM $MON 2>/dev/null || true; }
-    wait $MON || true ;;
+    wait $MON || true
+    if [ -n "${TRIAL:-}" ]; then kill -TERM "$TRIAL" 2>/dev/null || true; fi ;;
 esac
 trap - EXIT
 tail -2 "$R/monitor.log" 2>/dev/null || true

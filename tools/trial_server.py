@@ -7,7 +7,7 @@ The team laptop needs only a browser on the same tailnet (nothing installed). Pa
             display refresh. The page estimates board - laptop clock itself: GET /time probes, the probe with the
             smallest round trip wins (its error is at most half that round trip); the estimates go to
             <run>/clock_offset_browser.jsonl.
-  /trials   N trials (default: every image in --images, sorted). Each trial: re-estimate the offset, count down,
+  /trials   N trials (default: every image in --images, sorted). Each trial: re-estimate the offset, count down COUNTDOWN_S,
             then show the B2 cue ("press the glasses temple") for --cue-s seconds while POSTing the next image to
             /upload, then rest until --period-s has passed since the trial started.
             -> <run>/b2_labels.jsonl   one {"t_start", "t_end"} per cue on the board clock (the B2 ground truth;
@@ -27,8 +27,10 @@ from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 CUE_S = 3.0      # source: docs/b2_dataset.md recording protocol (one cue: 2 s ready, 3 s action, 2 s rest)
-PERIOD_S = 25.0  # source: tools/alert_latency.py --max-pair-gap 10 s: trials must be more than twice that apart
-                 #   so a cue cannot pair with the next trial's upload; 25 s leaves 5 s for slow uploads
+COUNTDOWN_S = 3  # source: user, 2026-12-07 (5 s was longer than needed)
+PERIOD_S = 10.0  # source: trial run res_d_trials 2026-12-07: uploads took at most 1.86 s (client side), the cue 3 s;
+                 #   with a 3 s pairing tolerance (configs/fusion_trial_window.yaml) a trial's events end by ~4 s and
+                 #   the next trial's start at 10 s, more than 3 s apart. The user asked for shorter rests.
 QR_JS = "https://cdnjs.cloudflare.com/ajax/libs/qrcode-generator/1.4.4/qrcode.min.js"
 
 COMMON_JS = """
@@ -79,7 +81,7 @@ TRIALS_HTML = """<!doctype html><html><head><meta charset="utf-8"><title>B2 tria
 #big{font-size:14vw;margin-top:18vh}#small{font-size:3vw;color:#aaa}button{font-size:4vw;margin-top:10vh}</style>
 </head><body><div id="big">준비</div><div id="small"></div><button id="go" disabled>시작</button><script>
 __COMMON_JS__
-const N = __N__, CUE = __CUE_MS__, PERIOD = __PERIOD_MS__;
+const N = __N__, CUE = __CUE_MS__, PERIOD = __PERIOD_MS__, COUNTDOWN = __COUNTDOWN__;
 const big = document.getElementById('big'), small = document.getElementById('small');
 let blobs = [];
 (async () => {
@@ -93,7 +95,7 @@ document.getElementById('go').onclick = async (e) => {
   for (let k = 0; k < N; k++) {
     const t0 = Date.now();
     const b = await probe(10);
-    for (let s = 5; s > 0; s--) { big.textContent = s; small.textContent = (k + 1) + ' / ' + N + ' 준비'; await sleep(1000); }
+    for (let s = COUNTDOWN; s > 0; s--) { big.textContent = s; small.textContent = (k + 1) + ' / ' + N + ' 준비'; await sleep(1000); }
     const cueStart = Date.now();
     big.textContent = '안경 누르기!'; big.style.color = '#ffcc00'; small.textContent = '업로드 중';
     const up = fetch('/upload', {method: 'POST', body: blobs[k], headers: {'Content-Type': 'image/jpeg'}})
@@ -140,7 +142,8 @@ def make_handler(run: Path, images: list[Path], cue_s: float, period_s: float):
                 self._send(200, html.encode(), "text/html; charset=utf-8")
             elif p == "/trials":
                 html = (TRIALS_HTML.replace("__COMMON_JS__", COMMON_JS).replace("__N__", str(len(images)))
-                        .replace("__CUE_MS__", str(int(cue_s * 1000))).replace("__PERIOD_MS__", str(int(period_s * 1000))))
+                        .replace("__CUE_MS__", str(int(cue_s * 1000))).replace("__PERIOD_MS__", str(int(period_s * 1000)))
+                        .replace("__COUNTDOWN__", str(COUNTDOWN_S)))
                 self._send(200, html.encode(), "text/html; charset=utf-8")
             elif p.startswith("/img/") and p[5:].isdigit() and int(p[5:]) < len(images):
                 self._send(200, images[int(p[5:])].read_bytes(), "image/jpeg")

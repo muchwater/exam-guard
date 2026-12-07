@@ -6,9 +6,11 @@ vision:
     # frc-mode=capture-request: the default frame-skip drops one frame every ~2.9 s to turn the sensor's 14.37 fps
     #   into the requested 14 fps, leaving 139 ms gaps > vision.action.max_gap_s (0.113 s), which split B2 states;
     #   with capture-request 0 gaps > 113 ms in 174 frames (2026-12-07, capture PTS).
-    # qtivtransform: NV12 -> BGR in the hardware converter instead of CPU videoconvert (same frame timing measured).
+    # videoconvert (CPU) for NV12 -> BGR: the hardware qtivtransform with BGR caps delivered frames OpenCV read
+    #   wrongly (the scene three times side by side with line interlacing; seen in a captured frame 2026-12-07),
+    #   so every pose run with it saw no person. Frame timing is the same with both (20 s each, 281 frames).
     # appsink drop=true max-buffers=1: the loop always gets the newest frame; no stale buffers when it is slow.
-    source: "qtiqmmfsrc name=camsrc frc-mode=capture-request ! video/x-raw,format=NV12,width=1920,height=1080,framerate=14/1 ! qtivtransform ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false"
+    source: "qtiqmmfsrc name=camsrc frc-mode=capture-request ! video/x-raw,format=NV12,width=1920,height=1080,framerate=14/1 ! videoconvert ! video/x-raw,format=BGR ! appsink drop=true max-buffers=1 sync=false"
     width: 1920    # source: measurement instruction 2026-12-06 (1080p)
     height: 1080   # source: same
     fps: 14.37     # source: measured 2026-12-07, capture PTS interval 69.6 ms. The IMX708 driver on this board

@@ -39,7 +39,8 @@ case $COND in
     # shellcheck disable=SC2086
     $P -m demo.live --run "$R" --config configs/site_rubik.yaml --config configs/real_dongle_v1_derived.yaml \
         --config configs/rubik_live.yaml --config "$CAM" --config configs/b2_derived.yaml --config "$SEAT" \
-        --no-net --no-show --web 127.0.0.1:8765 --duration "$DUR" > "$R/live.log" 2>&1
+        --no-net --no-show --web 127.0.0.1:8765 --duration "$DUR" > "$R/live.log" 2>&1 \
+        || { echo "failed: demo.live exited $? (see $R/live.log)"; kill -TERM $MON 2>/dev/null || true; }
     wait $MON || true ;;
 esac
 trap - EXIT

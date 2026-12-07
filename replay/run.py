@@ -68,16 +68,19 @@ class Pipeline:
 
     def __init__(self, cfg: dict, with_vision: bool = True, latency: Optional[LatencyLog] = None,
                  with_fusion: Optional[bool] = None):
-        """with_fusion: default = with_vision (alerts need behavior events; a network-only run needs no fusion.*)."""
+        """with_fusion: default = with_vision (alerts need behavior events; a network-only run needs no fusion.*).
+        A vision-only run (demo.live --no-net) passes with_fusion=False: no network events, so no fusion.* either."""
         self.lat = latency or LatencyLog()
         self.net = build_detector(cfg)
-        self.fusion = TimeWindowFusion.from_config(cfg) if (with_vision if with_fusion is None else with_fusion) else None
+        fuse = with_vision if with_fusion is None else with_fusion
+        self.fusion = TimeWindowFusion.from_config(cfg) if fuse else None
         self.vision = None
         self.evidence: Optional[SeatEvidence] = None
         if with_vision:
             from vision.pipeline import VisionPipeline
             self.vision = VisionPipeline(cfg, self.lat)
-            self.evidence = SeatEvidence.from_config(cfg)
+            if fuse:
+                self.evidence = SeatEvidence.from_config(cfg)
         self.net_events: list[NetEvent] = []
         self.beh_events: list[BehaviorEvent] = []
         self.alerts: list[Alert] = []
@@ -99,6 +102,8 @@ class Pipeline:
         out = []
         for e in evs:
             self.beh_events.append(e)
+            if self.fusion is None:
+                continue
             with self.lat.stage("fusion"):
                 out += self.fusion.add_behavior(e, now)
                 if self.evidence is not None:
@@ -118,7 +123,8 @@ class Pipeline:
         a = self._on_net(nevs, ts)
         if self.vision is not None:
             self.last_pose, bevs = self.vision.process(idx, ts, img)
-            self.evidence.observe(ts)
+            if self.evidence is not None:
+                self.evidence.observe(ts)
             a += self._on_beh(bevs, ts)
         self.alerts += a
         return a

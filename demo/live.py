@@ -107,7 +107,7 @@ def _run(a, cfg: dict, run: Path, stop: dict) -> None:
     if cam is None and feed is None:
         raise SystemExit("neither sniffer nor camera is running")
 
-    pipe = Pipeline(cfg, with_vision=cam is not None)
+    pipe = Pipeline(cfg, with_vision=cam is not None, with_fusion=cam is not None and feed is not None)
     pipe.lat.stream_to(run / "latency.csv")               # rows with wall time, not kept in memory
     view = None
     if cam is not None and not a.no_show:

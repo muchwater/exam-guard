@@ -1,0 +1,6 @@
+# Seat of the team member at the KAIST desk (camera fixed, 2026-12-07). A teammate who agreed to appear sits
+# behind on the left; this seat keeps only the actor (vision/seats.py assigns a person by the shoulder anchor).
+vision:
+  seats:
+    S1: [[750, 0], [1920, 0], [1920, 1080], [750, 1080]]  # source: camera frame 2026-12-07 07:05 UTC: the actor's
+    #   shoulders at x ~850-1350, the person behind at x ~420-650; the edge x = 750 lies between them

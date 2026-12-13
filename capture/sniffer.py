@@ -167,7 +167,8 @@ class LiveFeed:
 
     def stats(self) -> dict:
         d = np.frombuffer(self.delays, dtype=np.float64) if len(self.delays) else np.zeros(0)
-        q = (lambda x: float(np.quantile(d, x)) if d.size else None)
+        def q(x: float):
+            return float(np.quantile(d, x)) if d.size else None
         return {"frames_in": self.n_in, "late": self.late, "delivery_delay_s_used": self.delay,
                 "arrival_delay_s": {"n": int(d.size), "p50": q(0.5), "p99": q(0.99), "p999": q(0.999),
                                     "max": float(d.max()) if d.size else None},

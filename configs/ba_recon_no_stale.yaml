@@ -1,0 +1,6 @@
+# Replay a capture recorded before 2026-12-03 evening with the BlockAck reconstruction as it ran live then:
+# capture.ba_recon_stale_s null keeps every SN (capture/ba_recon.py stale_s_from_config). With it, replaying
+# data/runs/live_hd4/capture.pcap gives the live run's net_events.jsonl exactly (start/end in µs, MPDU counts);
+# with the current rule the same 20 uploads are detected, starts up to ~4 ms later and a few MPDUs fewer.
+capture:
+  ba_recon_stale_s: null   # source: capture/ba_recon.py stale_s_from_config ("null keeps every SN (the behaviour before 2026-12-03)")

@@ -243,7 +243,7 @@ def _handler(state: WebState):
             seen = -1
             while True:
                 with state.frame_cv:
-                    state.frame_cv.wait_for(lambda: state.jpeg_seq != seen, timeout=5.0)
+                    state.frame_cv.wait_for(lambda s=seen: state.jpeg_seq != s, timeout=5.0)
                     jpg, seen = state.jpeg, state.jpeg_seq
                 if jpg is None:
                     continue

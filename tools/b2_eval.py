@@ -32,7 +32,7 @@ from pathlib import Path
 
 import numpy as np
 
-from common.config import REPO_ROOT, load_config
+from common.config import load_config
 from tools.b2_data import OUT, load_clips
 from vision.action import RuleFrameClassifier, TemporalSegmenter, pose_features
 

@@ -15,7 +15,8 @@ Records <run>/capture.pcap (raw sniffer frames, before BlockAck reconstruction) 
     python -m replay.run --pcap <run>/capture.pcap [--video <run>/video.mp4] --out <run>/replay --config ...
 Outputs: alerts.jsonl, net_events.jsonl, behavior_events.jsonl, latency.csv (streamed, with wall time),
 net_detect.csv (detection delay of each network event, for time trends), with a camera behavior_detect.csv and
-alerts_wall.csv (host time each behavior event / alert was emitted: alert delay, docs/resource_use.md), live_stats.json (frame arrival delays:
+alerts_wall.csv (host time each behavior event / alert was emitted: alert delay, docs/resource_use.md), live_stats.json
+(frame arrival delays:
 the source for capture.delivery_delay_s; late frames; detection delay of each network event).
 Without a camera (vision.camera.source TBD, or --no-video) the run is network-only. If the sniffer fails, the demo
 keeps running vision-only and says so.

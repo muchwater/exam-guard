@@ -25,6 +25,7 @@ from __future__ import annotations
 
 import argparse
 import csv
+import gzip
 import json
 import os
 import platform
@@ -198,10 +199,10 @@ def record(a) -> None:
         t = time.time()
         c1 = _cpu_times()
 
-        def pct(key: str, i: int = 0) -> float:
+        def pct(key: str, i: int = 0, c0=c0, c1=c1) -> float:
             db, dt = c1[key][i] - c0[key][i], c1[key][1] - c0[key][1]
             return round(100.0 * db / dt, 2) if dt > 0 else 0.0
-        mem = {l.split(":")[0]: int(l.split()[1]) for l in open("/proc/meminfo") if l.split(":")[0] in
+        mem = {ln.split(":")[0]: int(ln.split()[1]) for ln in open("/proc/meminfo") if ln.split(":")[0] in
                ("MemTotal", "MemAvailable")}
         temps = [int(_read(p) or 0) / 1e3 for _, p in zones]
         soc = max(t_ for (n, _), t_ in zip(zones, temps) if n in soc_cols)
@@ -300,12 +301,21 @@ def _bins(t, y, t0: float) -> list[dict]:
     return out
 
 
+def _open_csv(p: Path):
+    """p, or its gzip copy p.gz (the committed data/measured/resource/ runs are gzipped)."""
+    return open(p, newline="") if p.exists() else gzip.open(str(p) + ".gz", "rt", newline="")
+
+
+def _has_csv(p: Path) -> bool:
+    return p.exists() or Path(str(p) + ".gz").exists()
+
+
 def live_trends(run: Path, t0: float) -> dict:
     out = {}
     lat = run / "latency.csv"
-    if lat.exists():
+    if _has_csv(lat):
         ts, ms = [], []
-        with open(lat) as f:
+        with _open_csv(lat) as f:
             for r in csv.DictReader(f):
                 if r["stage"] == "vision.total" and r.get("t"):
                     ts.append(float(r["t"]))
@@ -313,8 +323,9 @@ def live_trends(run: Path, t0: float) -> dict:
         if ts:
             out["vision_total_ms"] = {**_stats(ms), "slope_ms_per_h": _slope_per_h(ts, ms), "bins": _bins(ts, ms, t0)}
     nd = run / "net_detect.csv"
-    if nd.exists():
-        rows = list(csv.DictReader(open(nd)))
+    if _has_csv(nd):
+        with _open_csv(nd) as f:
+            rows = list(csv.DictReader(f))
         if rows:
             ts = [float(r["t_end"]) for r in rows]
             dl = [1e3 * float(r["delay_s"]) for r in rows]
@@ -367,13 +378,19 @@ def parse_jobs(lines) -> list[dict]:
     return sorted((j for js in jobs.values() for j in js), key=lambda j: j["t_start"])
 
 
+def _median_where(t, y, keep) -> float:
+    import numpy as np
+    return round(float(np.median([v for tt, v in zip(t, y) if keep(tt)])), 1)
+
+
 def summarize(a) -> None:
     import numpy as np
     result = {}
     for i, d in enumerate(a.runs):
         d = Path(d)
         meta = json.loads((d / "meta.json").read_text())
-        sysr = list(csv.DictReader(open(d / "system.csv")))
+        with _open_csv(d / "system.csv") as f:
+            sysr = list(csv.DictReader(f))
         cols = {k: np.array([float(r[k]) if r[k] not in ("", None) else np.nan for r in sysr]) for k in sysr[0]}
         t = cols["t"]
         rep = {"label": meta["label"], "start": meta["start"], "duration_min": round(float(t[-1] - meta["start"]) / 60, 2),
@@ -410,7 +427,7 @@ def summarize(a) -> None:
                                           if tp["type"] in ("passive", "hot", "critical")})
         rep["thermal_settling"] = thermal_settling(t, cols["soc_temp_c"])
         procs: dict[str, dict[str, list]] = {}
-        for r in csv.DictReader(open(d / "procs.csv")):
+        for r in csv.DictReader(_open_csv(d / "procs.csv")):
             if int(r["n"]) == 0:
                 continue
             p = procs.setdefault(r["name"], {"t": [], "cpu": [], "rss": [], "threads": []})
@@ -420,8 +437,8 @@ def summarize(a) -> None:
             p["threads"].append(float(r["threads"]))
         rep["procs"] = {n: {"cpu_pct": _stats(p["cpu"]), "rss_mb": _stats(p["rss"]),
                             "rss_slope_mb_per_h": _slope_per_h(p["t"], p["rss"]),
-                            "rss_first_last_5min_mb": [round(float(np.median([r for tt, r in zip(p["t"], p["rss"]) if tt < p["t"][0] + 300])), 1),
-                                                       round(float(np.median([r for tt, r in zip(p["t"], p["rss"]) if tt > p["t"][-1] - 300])), 1)],
+                            "rss_first_last_5min_mb": [_median_where(p["t"], p["rss"], lambda tt, t0=p["t"][0]: tt < t0 + 300),
+                                                       _median_where(p["t"], p["rss"], lambda tt, t1=p["t"][-1]: tt > t1 - 300)],
                             "threads_max": max(p["threads"])} for n, p in procs.items()}
         if a.live and i < len(a.live) and a.live[i]:
             rep["live"] = live_trends(Path(a.live[i]), meta["start"])

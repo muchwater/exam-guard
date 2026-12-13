@@ -61,16 +61,17 @@ config는 겹쳐 쓴다(`--config`를 여러 번 주면 뒤의 것이 앞의 것
 - `configs/examcheat.yaml`: ExamCheat-MultiV에서 측정한 B1 임계값 제안.
 
 ## 설치
+**설치, 보드 준비, 데모와 결과 재현의 전체 절차는 `docs/setup_and_execution_manual.md`에 있다.**
 ```bash
 uv venv --python 3.12 .venv
-uv pip install --python .venv/bin/python numpy pyyaml opencv-python-headless onnxruntime pytest
+uv pip install --python .venv/bin/python -r requirements.txt
 .venv/bin/python -m pytest -q tests        # 하드웨어 없이 전부 실행됨
 ```
 보드(Ubuntu 24.04)에는 `tcpdump`, `iw`, QAIRT runtime(`/usr/lib/libQnnHtp.so`)이 필요하다. Rubik Pi 3 이미지에는 모두 들어 있다(QAIRT 2.46 apt 패키지). onnxruntime만 따로 설치한다.
 ```bash
-python3 -m venv --system-site-packages .venv && .venv/bin/pip install onnxruntime
+python3 -m venv --system-site-packages .venv && .venv/bin/pip install -r requirements-board.txt
 ```
-보드별 설정(실제 MAC, 인터페이스, 채널)은 `configs/site_<이름>.yaml`에 두고 `--config`로 덮어쓴다. 이 파일은 실제 MAC이 들어 있어 git에 올리지 않는다. NPU 경로는 `vision/native/README.md`를 본다.
+보드별 설정(실제 MAC, 인터페이스, 채널)은 `configs/site_<이름>.yaml`에 두고 `--config`로 덮어쓴다(틀: `configs/example_site.yaml`). 이 파일은 실제 MAC이 들어 있어 git에 올리지 않는다. 공유한 실측 캡처는 팀 MAC을 `02:00:00:00:00:01`로 바꾼 것이며(`tools/anonymize_run.py`), `configs/demo_site_anon.yaml`로 재생한다. NPU 경로는 `vision/native/README.md`를 본다.
 
 ## 실행
 ```bash

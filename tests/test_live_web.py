@@ -6,7 +6,7 @@ import struct
 import urllib.request
 
 from capture.ba_recon import PPDU_MAX_S, iter_packets_recon
-from capture.dot11 import build_ctrl_frame, build_dot11_header, build_radiotap
+from capture.dot11 import build_ctrl_frame, build_radiotap
 from capture.macfilter import MacAllowlist
 from capture.pcap_io import PcapWriter
 from capture.sniffer import LiveFeed

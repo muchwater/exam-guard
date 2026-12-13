@@ -77,7 +77,7 @@ def main() -> None:
         cap = cv2.VideoCapture(str(take / "capture.mp4"))
         cap.set(cv2.CAP_PROP_POS_FRAMES, f0)
         t_scene = idx / FPS
-        for f in range(f0, f1):
+        for _ in range(f0, f1):
             ok, img = cap.read()
             if not ok:
                 break
@@ -88,7 +88,8 @@ def main() -> None:
             rows.append((idx, idx / FPS))
             idx += 1
         cap.release()
-        to_new = lambda t, f0=f0, ts=ts, t_scene=t_scene: t_scene + (t - ts[f0])   # original -> demo timeline
+        def to_new(t, f0=f0, ts=ts, t_scene=t_scene):   # original -> demo timeline
+            return t_scene + (t - ts[f0])
         sc = {"scene": spec, "motion": c["motion"], "b2": c["b2"], "t_start": t_scene, "t_end": idx / FPS}
         if cue != "normal":
             sc.update(motion_window=[to_new(c["t_start"]), to_new(c["t_end"])])

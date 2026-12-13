@@ -29,7 +29,8 @@ Stale MPDUs (stale_s, 2026-12-03): when the device has had no captured BlockAck 
 for stale_s or more, the SNs below a new BlockAck's SSN were acknowledged by BlockAcks the sniffer missed, so they were
 sent at an unknown time before that silence -- typically the tail of a transfer that ended long ago. (Only the flow's
 own gap is not enough: during a page load the sniffer can miss one flow's BlockAcks for 0.1 s while the other flow's
-keep coming; dropping those SNs cut the page load's downlink and made it look like an upload, dongle_calib1/seg3.) Placing them just before the new BlockAck
+keep coming; dropping those SNs cut the page load's downlink and made it look like an upload, dongle_calib1/seg3.)
+Placing them just before the new BlockAck
 made a burst out of nothing (data/runs/live_hd5: 5.16 s after an upload, a BlockAck with 1 new MPDU and SSN 104 above
 the last captured one gave 105 "uplink MPDUs in 6 ms" and a false upload). Those SNs are left out and counted
 (StreamReconstructor.stale); SNs from the SSN up are the A-MPDU this BlockAck answers and stay. With stale_s =

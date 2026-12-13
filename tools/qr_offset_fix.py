@@ -25,7 +25,7 @@ def main() -> None:
     ap.add_argument("--out", required=True)
     a = ap.parse_args()
     run = Path(a.run)
-    offs = [json.loads(l) for l in open(run / "clock_offset_browser.jsonl")]
+    offs = [json.loads(line) for line in open(run / "clock_offset_browser.jsonl")]
     offs = sorted((o for o in offs if o["page"] == "/clock"), key=lambda o: o["laptop_ms"])
     best = min(offs, key=lambda o: o["rtt_ms"])
     lap = np.array([o["laptop_ms"] for o in offs])

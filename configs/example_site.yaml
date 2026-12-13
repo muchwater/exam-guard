@@ -1,0 +1,9 @@
+# TEMPLATE for a per-site override. Copy to configs/site_<name>.yaml (git-ignored: it holds real MACs) and fill in.
+#   python -m demo.live --run data/runs/x --config configs/site_<name>.yaml --config configs/real_dongle_v1_derived.yaml \
+#       --config configs/rubik_live.yaml --monitor --no-video
+# Capture only devices the team owns: the sniffer refuses to start with an empty allowlist (capture/macfilter.py),
+# and the kernel BPF filter drops every other station's frames at capture time.
+capture:
+  iface: TBD          # source: `iw dev` on the board after plugging the USB dongle (e.g. wlx<12 hex>)
+  channel: TBD        # source: `iw dev wlan0 link` (freq) of the AP the team device is associated with (2.4 GHz)
+  allowed_macs: TBD   # list of team-owned device MACs, e.g. ["aa:bb:cc:dd:ee:ff"]; source: the device's `ip link`

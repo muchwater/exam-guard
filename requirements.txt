@@ -1,0 +1,9 @@
+# Host PC (development, offline replay, tests). Python 3.12. Versions = the tested .venv (2026-12-14).
+#   uv venv --python 3.12 .venv && uv pip install --python .venv/bin/python -r requirements.txt
+#   (or: python3.12 -m venv .venv && .venv/bin/pip install -r requirements.txt)
+numpy==2.5.5
+pyyaml==6.0.4
+opencv-python-headless==5.1.0.95
+onnxruntime==1.32.0      # pose CPU path (vision/backends.py); the board uses the NPU and falls back to this
+pytest==9.2.0
+pillow==13.0.0           # only tools/make_page_proxy.py

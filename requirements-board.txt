@@ -1,0 +1,5 @@
+# Rubik Pi 3 (Ubuntu 24.04, system python3.12). numpy, PyYAML and OpenCV come from the board image's apt packages
+# (python3-numpy 1.26.4, python3-yaml, python3-opencv 4.6 built with GStreamer, which the CSI camera pipeline needs:
+# configs/camera_imx708_1080p.yaml). Keep them: create the venv with --system-site-packages and add only:
+#   python3 -m venv --system-site-packages .venv && .venv/bin/pip install -r requirements-board.txt
+onnxruntime              # CPU fallback of the pose model; the NPU path needs only the QAIRT runtime (apt, see manual)

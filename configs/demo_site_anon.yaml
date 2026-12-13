@@ -1,0 +1,6 @@
+# Site override for the SHARED, anonymized captures (tools/anonymize_run.py): the board's team MAC was rewritten
+# to the synthetic 02:00:00:00:00:01 in every pcap and label file. Use it instead of configs/site_<name>.yaml when
+# replaying or rebuilding the demos from the submitted captures (TeamX_Supporting_Materials). Offline only.
+capture:
+  allowed_macs:
+    - "02:00:00:00:00:01"   # source: tools/anonymize_run.py fake_mac(0) (= tools/make_b2_demo.DEMO_MAC)

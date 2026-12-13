@@ -6,7 +6,7 @@
         --out data/runs/demo_exam/replay --config configs/real_dongle_v1_derived.yaml --config configs/b2_derived.yaml \
         --config data/runs/demo_exam/session.yaml --render
 
-The video is the team's staged exam (team members only; not committed). One examinee (the uploader) touches the
+The video is a staged exam scene made by the team (five consenting actors; not committed). One examinee (the uploader) touches the
 glasses temple several times; --upload-at are the times of those touches, read off the video frames by eye
 (not from the detector, which would make the result circular). Every touch gets one REAL upload burst of a
 board-dongle live session, re-timed so the burst starts there (tools/make_demo_session.real_composite): only the
@@ -55,7 +55,7 @@ def main() -> None:
     with open(out / "video.frames.csv", "w", newline="") as f:          # t = frame index / container fps
         csv.writer(f).writerows([("frame_idx", "ts"), *((i, i / fps) for i in range(n))])
     (out / "video.meta.json").write_text(json.dumps(
-        {"source": "file (staged exam video, team members)", "pipeline_delay_s_subtracted": 0.0,
+        {"source": "file (staged exam video made by the team)", "pipeline_delay_s_subtracted": 0.0,
          "note": f"timestamps = frame index / {fps:g} fps; no camera pipeline", "size": size}, indent=1) + "\n")
 
     uploads = sorted(a.upload_at)

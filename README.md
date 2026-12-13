@@ -149,7 +149,7 @@ python -m replay.run --pcap data/runs/demo_exam/net.pcap --video data/runs/demo_
     --out data/runs/demo_exam/replay --config configs/real_dongle_v1_derived.yaml --config configs/b2_derived.yaml \
     --config data/runs/demo_exam/session.yaml --render
 ```
-- 영상: 팀원이 연기한 시험장 장면이다. 5명, 60초, 1620×1080 30 fps이고 git에 넣지 않는다.
+- 영상: 팀이 제작한 시험장 장면이다. 연기자 5명(모두 촬영에 동의), 60초, 1620×1080 30 fps이고 git에 넣지 않는다.
   - 앞줄 가운데 사람(S2)이 안경다리를 4번 만진다(약 14.5, 21.5, 35.5, 46초).
   - 다른 사람들도 얼굴이나 머리를 만진다.
 - **0단계: 좌석 자동 설정(`vision.seats: auto`, `vision/seat_init.py`).**

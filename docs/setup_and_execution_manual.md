@@ -133,7 +133,7 @@ cp -r ../TeamX_Supporting_Materials/data/. data/
 ```
 | 경로 | 내용 |
 |---|---|
-| `data/raw/exam_room/exam_room_5people.mp4` | 팀원이 연기한 시험장 영상(5명, 60초, 1620×1080, 30 fps) |
+| `data/raw/exam_room/exam_room_5people.mp4` | 팀이 제작한 시험장 영상(연기자 5명, 촬영 동의, 60초, 1620×1080, 30 fps) |
 | `data/runs/live_hd4/` | 보드 동글 라이브 세션(1080p 이상 업로드 20회): `capture.pcap`, 정답, 라이브 event |
 | `data/runs/demo_exam/` | 시험장 데모 입력(`video.mp4`, `net.pcap`, `session.yaml`)과 기대 출력(`replay_pc/`, `replay_npu/`) |
 | `data/runs/demo_b2/`, `data/runs/demo_dongle/` | 이전 데모 입력과 출력 |

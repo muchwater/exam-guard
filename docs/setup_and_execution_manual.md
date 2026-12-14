@@ -185,8 +185,9 @@ python3 -m venv --system-site-packages .venv && .venv/bin/pip install -r require
 qnn-context-binary-generator --backend /usr/lib/libQnnHtp.so --model /usr/lib/libQnnModelDlc.so \
     --dlc_path models/pose_w8a16pc.dlc --binary_file pose_htp --output_dir models      # -> models/pose_htp.bin
 g++ -O2 -std=c++17 -I/usr/include -I/usr/include/QNN -o vision/native/qnn_runner vision/native/qnn_runner.cpp -ldl
-.venv/bin/python -m pytest -q tests
 ```
+- 같은 QAIRT 2.46 runtime에서 다시 만든 `pose_htp.bin`은 제출한 `models/pose_htp.bin`과 바이트 단위로 같았다(2026-12-14 보드에서 확인, SHA-256 `6f2a3c20…`). 제출 파일을 그대로 써도 되고 다시 만들어도 된다.
+- 단위 테스트는 PC에서 돌린다(4.1). `requirements-board.txt`에는 pytest가 없으므로, 보드에서도 돌리려면 `.venv/bin/pip install pytest`를 먼저 한다.
 - NPU 경로 확인: 영상 하나를 처리해 단계별 지연을 본다.
   ```bash
   .venv/bin/python -m vision.pipeline --video data/runs/demo_exam/video.mp4 --config configs/b2_derived.yaml \
@@ -362,6 +363,8 @@ python -m replay.run --pcap <pcap> --out <dir> --config ... --speed 1 --web 8765
    ffmpeg -y -i data/runs/demo_exam/replay_npu/render.mp4 -c:v libx264 -pix_fmt yuv420p -crf 23 data/runs/demo_exam/replay_npu/render_h264.mp4
    ```
    - 로그 첫 줄 `pose backend: QNN HTP (models/pose_htp.bin)`이 NPU로 돌았다는 표시다. 화면 오른쪽 패널에도 백엔드가 나온다.
+   - 출력 5개 파일(`alerts.jsonl`, `net_events.jsonl`, `behavior_events.jsonl`, `seat_evidence.json`, `seat_init.json`)은 `replay_npu/`의 기대 출력과 같아야 한다(`cmp`). 2026-12-14 제출본 소스로 보드에서 다시 돌려 모두 같았다.
+   - PC(ONNX fp32)의 `replay_pc/`와는 파일 내용이 조금 다르다. 양자화(w8a16)로 키포인트가 조금 달라져 B2 event가 16건 대 15건이고 행동 구간 경계가 한 프레임쯤 다르다. alert는 둘 다 같은 좌석의 5건이다.
    - 렌더(`render.mp4`, OpenCV mp4v)는 크기가 커서 H.264로 다시 인코딩했다. 내용은 같다.
 4. 화면 구성:
    - 영상 위: 좌석 영역(Voronoi), 0단계 좌석 설정, 사람별 상태(좌석 색 / B2 주황 / alert·특정 빨강), alert 배너.
